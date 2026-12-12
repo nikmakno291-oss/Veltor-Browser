@@ -253,17 +253,20 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     const source = await readResponseTextLimited(response, maxDocumentBytes);
     if (requestId !== tab.requestId) return;
 
-    tab.securityReport = scanPageSource(source, response.url || url);
+    const finalUrl = response.url || url;
+    tab.url = finalUrl;
+    tab.replaceCurrent(finalUrl);
+    tab.securityReport = scanPageSource(source, finalUrl);
     const tree = parseHTML(source);
     const styles = parseCSS(extractInlineCSS(tree));
     applyStyles(tree, styles);
 
     tab.document = createElementFromTree(tree);
-    tab.title = tree.title || new URL(url).hostname;
+    tab.title = tree.title || new URL(finalUrl).hostname;
 
     if (record) {
       storage.addHistory({
-        url,
+        url: finalUrl,
         title: tab.title,
         visitedAt: Date.now()
       });
