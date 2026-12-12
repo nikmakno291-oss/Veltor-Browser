@@ -106,6 +106,9 @@ async function fetchPage(net, rawUrl, maxBytes, options = {}) {
     const location = response.headers.get("location");
     await response.body?.cancel().catch(() => {});
     if (!location) break;
+    if (location.length > 2048) {
+      throw new Error("The page returned an oversized redirect address.");
+    }
     if (redirects === MAX_REDIRECTS) {
       throw new Error("The page exceeded the redirect limit.");
     }
@@ -118,7 +121,8 @@ async function fetchPage(net, rawUrl, maxBytes, options = {}) {
     }
 
     if (!["http:", "https:"].includes(nextUrl.protocol) ||
-        !nextUrl.hostname || nextUrl.username || nextUrl.password) {
+        !nextUrl.hostname || nextUrl.username || nextUrl.password ||
+        nextUrl.href.length > 2048) {
       throw new Error("The page redirected to an unsupported address.");
     }
     currentUrl = nextUrl.href;
