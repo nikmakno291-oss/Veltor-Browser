@@ -28,7 +28,7 @@ function activeTab() {
 
 function createTab() {
   const mode = preferences.get("memoryMode");
-  const limit = mode === "low" ? 4 : mode === "performance" ? 12 : 8;
+  const limit = mode === "low" ? 1 : mode === "performance" ? 12 : 8;
   if (state.tabs.length >= limit) {
     setStatus(t("tabLimit").replace("{limit}", String(limit)));
     return false;
@@ -123,6 +123,42 @@ function updateVisibleTab(tab, message) {
   if (message) setStatus(message);
 }
 
+async function readResponseTextLimited(response, maxBytes) {
+  if (!response.body?.getReader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      throw new Error("Страница слишком большая для текущего режима памяти.");
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel("Document size limit exceeded").catch(() => {});
+        throw new Error("Страница слишком большая для текущего режима памяти.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
 async function navigate(raw, { record = true, history = "push" } = {}) {
   const url = normalizeAddress(raw);
   if (!url) {
@@ -154,7 +190,16 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
       throw new Error(t("unsupportedType"));
     }
 
-    const source = await response.text();
+    const memoryMode = preferences.get("memoryMode");
+    const maxDocumentBytes = memoryMode === "low" ? 1024 * 1024 :
+      memoryMode === "performance" ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > maxDocumentBytes) {
+      throw new Error(memoryMode === "low"
+        ? "Страница слишком большая для режима экономии памяти (лимит 1 МБ)."
+        : "Страница превышает лимит обработки Veltor.");
+    }
+    const source = await readResponseTextLimited(response, maxDocumentBytes);
     if (requestId !== tab.requestId) return;
 
     const tree = parseHTML(source);
