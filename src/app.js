@@ -7,6 +7,8 @@ import { Storage } from "./core/storage.js";
 import { t, getLanguage, setLanguage, applyTranslations } from "./core/i18n.js";
 import { PreferencesStore } from "./core/preferences.js";
 import { handleBrowserShortcut } from "./core/keybindings.js";
+import { resolveOfficialSite } from "./core/official-sites.js";
+import { scanPageSource } from "./core/security-scanner.js";
 
 const state = new BrowserState();
 const storage = new Storage();
@@ -99,6 +101,50 @@ function renderTabs() {
   });
 }
 
+function createSecurityNotice(report) {
+  if (!report || report.status === "unknown") return null;
+
+  const card = document.createElement("section");
+  card.className = "security-report security-" + report.status;
+  card.setAttribute("role", "status");
+
+  const heading = document.createElement("h2");
+  heading.textContent = t("securityTitle");
+  card.append(heading);
+
+  const summary = document.createElement("p");
+  summary.textContent = t(
+    report.status === "danger" ? "securityDanger" :
+      report.status === "warning" ? "securityWarning" : "securityClear"
+  );
+  card.append(summary);
+
+  if (report.findings.length) {
+    const list = document.createElement("ul");
+    const messageKeys = {
+      "insecure-connection": "securityFindingInsecureConnection",
+      "punycode-domain": "securityFindingPunycode",
+      "lookalike-domain": "securityFindingLookalike",
+      "password-form-insecure": "securityFindingPasswordForm",
+      "external-script": "securityFindingExternalScript",
+      "obfuscated-script": "securityFindingObfuscatedScript",
+      "embedded-active-content": "securityFindingEmbedded",
+      "scan-truncated": "securityFindingTruncated"
+    };
+    report.findings.forEach((finding) => {
+      const item = document.createElement("li");
+      item.textContent = t(messageKeys[finding.code] || "securityFindingGeneric");
+      list.append(item);
+    });
+    card.append(list);
+  }
+
+  const limits = document.createElement("small");
+  limits.textContent = t("securityLimitations");
+  card.append(limits);
+  return card;
+}
+
 function showActive() {
   const tab = activeTab();
   if (!tab) return;
@@ -107,7 +153,10 @@ function showActive() {
   if (tab.document) {
     welcome.hidden = true;
     page.hidden = false;
-    page.replaceChildren(tab.document.cloneNode(true));
+    page.replaceChildren();
+    const securityNotice = createSecurityNotice(tab.securityReport);
+    if (securityNotice) page.append(securityNotice);
+    page.append(tab.document.cloneNode(true));
   } else {
     welcome.hidden = false;
     page.hidden = true;
@@ -175,6 +224,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   if (history === "push") tab.push(url);
   tab.title = t("loading");
   tab.document = null;
+  tab.securityReport = null;
 
   updateVisibleTab(tab, t("loadingUrl") + url);
 
@@ -203,6 +253,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     const source = await readResponseTextLimited(response, maxDocumentBytes);
     if (requestId !== tab.requestId) return;
 
+    tab.securityReport = scanPageSource(source, response.url || url);
     const tree = parseHTML(source);
     const styles = parseCSS(extractInlineCSS(tree));
     applyStyles(tree, styles);
@@ -222,6 +273,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   } catch (error) {
     if (requestId !== tab.requestId) return;
 
+    tab.securityReport = null;
     const message = document.createElement("section");
     const heading = document.createElement("h2");
     heading.textContent = t("pageUnavailable");
@@ -268,7 +320,29 @@ function extractInlineCSS(tree) {
 }
 
 function openFromInput(value) {
-  navigate(value);
+  const officialSite = resolveOfficialSite(value);
+  if (officialSite) {
+    void navigate(officialSite.url).then(() => {
+      const tab = activeTab();
+      if (tab?.url === officialSite.url && tab.title !== t("pageUnavailable")) {
+        setStatus(t("officialSiteOpened").replace("{name}", officialSite.name));
+      }
+    });
+    return;
+  }
+
+  const query = String(value ?? "").trim();
+  const isSearchQuery = query.length > 0 &&
+    !/^[a-z][a-z0-9+.-]*:\/\//i.test(query) &&
+    !/^(?:localhost|127\.0\.0\.1)(?::|\/|$)/i.test(query) &&
+    !(query.includes(".") && !/\s/.test(query));
+
+  void navigate(value).then(() => {
+    const tab = activeTab();
+    if (isSearchQuery && tab && tab.title !== t("pageUnavailable")) {
+      setStatus(t("searchResultsUnverified"));
+    }
+  });
 }
 
 $("address-form").addEventListener("submit", (event) => {
