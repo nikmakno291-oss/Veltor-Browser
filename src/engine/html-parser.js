@@ -1,21 +1,147 @@
-const VOID_TAGS=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
-const ENTITIES={"amp":"&","lt":"<","gt":">","quot":'"',"apos":"'","nbsp":"\u00a0"};
-function decodeEntities(text){return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(_,code)=>{if(code[0]==="#"){const n=code[1].toLowerCase()==="x"?parseInt(code.slice(2),16):parseInt(code.slice(1),10);return Number.isFinite(n)?String.fromCodePoint(Math.min(n,0x10ffff)):_}return ENTITIES[code]??_})}
-function parseAttributes(source){const attrs={};const re=/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;let m;while((m=re.exec(source)))attrs[m[1].toLowerCase()]=decodeEntities(m[2]??m[3]??m[4]??"");return attrs}
-export function parseHTML(source){
- const root={tagName:"document",attributes:{},children:[],parent:null};const stack=[root];
- const tokens=String(source).match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g)||[];
- for(const token of tokens){
-  if(token.startsWith("<!--")||/^<!/i.test(token))continue;
-  if(/^<\//.test(token)){const name=token.slice(2,-1).trim().toLowerCase();for(let i=stack.length-1;i>0;i--){if(stack[i].tagName===name){stack.length=i;break}}continue}
-  if(token.startsWith("<")&&/^<[a-z]/i.test(token)){
-   const match=token.match(/^<([a-zA-Z][\w:-]*)([\s\S]*?)\/?\s*>$/);if(!match)continue;
-   const name=match[1].toLowerCase();const node={tagName:name,attributes:parseAttributes(match[2]),children:[],parent:stack.at(-1)};
-   stack.at(-1).children.push(node);if(!VOID_TAGS.has(name)&&!token.endsWith("/>"))stack.push(node);
-  }else if(token){stack.at(-1).children.push({tagName:"#text",text:decodeEntities(token),attributes:{},children:[],parent:stack.at(-1)})}
- }
- const titleNode=find(root,"title");root.title=titleNode?textContent(titleNode).trim():"";
- return root;
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr"
+]);
+
+const ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\\u00a0"
+};
+
+const IMPLICIT_CLOSE = {
+  li: new Set(["li"]),
+  p: new Set(["address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "menu", "nav", "ol", "p", "pre", "section", "table", "ul"]),
+  dt: new Set(["dt", "dd"]),
+  dd: new Set(["dt", "dd"]),
+  tr: new Set(["tr"]),
+  td: new Set(["td", "th"]),
+  th: new Set(["td", "th"]),
+  option: new Set(["option"])
+};
+
+function decodeEntities(value) {
+  return value.replace(/&(#x[\\da-f]+|#\\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? match;
+
+    const hex = code[1].toLowerCase() === "x";
+    const number = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+    if (!Number.isFinite(number) || number <= 0 || number > 0x10ffff ||
+        (number >= 0xd800 && number <= 0xdfff)) return "\\ufffd";
+
+    return String.fromCodePoint(number);
+  });
 }
-function find(node,name){if(node.tagName===name)return node;for(const child of node.children||[]){const found=find(child,name);if(found)return found}return null}
-function textContent(node){return node.tagName==="#text"?node.text:(node.children||[]).map(textContent).join("")}
+
+function parseAttributes(source) {
+  const attributes = Object.create(null);
+  const pattern = /([^\\s=/>]+)(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+)))?/g;
+  let match;
+
+  while ((match = pattern.exec(source))) {
+    const name = match[1].toLowerCase();
+    if (!(name in attributes)) {
+      attributes[name] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? "");
+    }
+  }
+
+  return attributes;
+}
+
+function closeOpenElement(stack, name) {
+  const closable = IMPLICIT_CLOSE[name];
+  if (!closable) return;
+
+  for (let index = stack.length - 1; index > 0; index--) {
+    if (closable.has(stack[index].tagName)) {
+      stack.length = index;
+      return;
+    }
+    if (["html", "body", "table", "ul", "ol", "select"].includes(stack[index].tagName)) break;
+  }
+}
+
+function appendText(parent, text) {
+  if (!text) return;
+  const previous = parent.children[parent.children.length - 1];
+  if (previous?.tagName === "#text") {
+    previous.text += decodeEntities(text);
+    return;
+  }
+
+  parent.children.push({
+    tagName: "#text",
+    text: decodeEntities(text),
+    attributes: Object.create(null),
+    children: [],
+    parent
+  });
+}
+
+export function parseHTML(source) {
+  const root = {
+    tagName: "document",
+    attributes: Object.create(null),
+    children: [],
+    parent: null
+  };
+  const stack = [root];
+  const input = String(source ?? "");
+  const tokens = input.match(/<!--[\\s\\S]*?-->|<![^>]*>|<\\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g) || [];
+
+  for (const token of tokens) {
+    if (token.startsWith("<!--") || /^<!/i.test(token)) continue;
+
+    if (/^<\\//.test(token)) {
+      const match = token.match(/^<\\/\\s*([a-zA-Z][\\w:-]*)/);
+      if (!match) continue;
+      const name = match[1].toLowerCase();
+
+      for (let index = stack.length - 1; index > 0; index--) {
+        if (stack[index].tagName === name) {
+          stack.length = index;
+          break;
+        }
+      }
+      continue;
+    }
+
+    if (/^<[a-z]/i.test(token)) {
+      const match = token.match(/^<([a-zA-Z][\\w:-]*)([\\s\\S]*?)\\/?\\s*>$/);
+      if (!match) continue;
+
+      const name = match[1].toLowerCase();
+      closeOpenElement(stack, name);
+
+      const parent = stack[stack.length - 1];
+      const node = {
+        tagName: name,
+        attributes: parseAttributes(match[2]),
+        children: [],
+        parent
+      };
+      parent.children.push(node);
+
+      if (!VOID_TAGS.has(name) && !/\\/\\s*>$/.test(token)) stack.push(node);
+      continue;
+    }
+
+    appendText(stack[stack.length - 1], token);
+  }
+
+  const titleNode = find(root, "title");
+  root.title = titleNode ? textContent(titleNode).trim() : "";
+  return root;
+}
+
+function find(node, name) {
+  if (node.tagName === name) return node;
+  for (const child of node.children) {
+    const result = find(child, name);
+    if (result) return result;
+  }
+  return null;
+}
+
+function textContent(node) {
+  if (node.tagName === "#text") return node.text;
+  return node.children.map(textContent).join("");
+}
