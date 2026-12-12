@@ -187,7 +187,20 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     hint.textContent =
       t("corsHint");
 
-    message.append(heading, detail, hint);
+    const external = document.createElement("button");
+    external.type = "button";
+    external.className = "panel-action";
+    external.textContent = t("openInSystemBrowser");
+    external.addEventListener("click", async () => {
+      try {
+        if (window.veltorRuntime?.openExternal) await window.veltorRuntime.openExternal(url);
+        else window.open(url, "_blank", "noopener,noreferrer");
+      } catch {
+        setStatus(t("externalOpenFailed"));
+      }
+    });
+
+    message.append(heading, detail, hint, external);
     tab.document = message;
     tab.title = t("pageUnavailable");
     updateVisibleTab(tab, t("loadError"));
