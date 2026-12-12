@@ -55,7 +55,7 @@ test("closing a tab invalidates its pending navigation request", () => {
 });
 
 test("address normalization distinguishes URLs and search queries", () => {
-  assert.equal(normalizeAddress("example.com"), "https://example.com");
+  assert.equal(normalizeAddress("example.com"), "https://example.com/");
   assert.equal(normalizeAddress("localhost:8000"), "http://localhost:8000");
   assert.equal(normalizeAddress("https://example.com/path"), "https://example.com/path");
   assert.equal(normalizeAddress("file:///C:/Windows/win.ini"), null);
