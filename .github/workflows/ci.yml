@@ -20,8 +20,20 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           find src desktop scripts -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
-      - name: Run tests
+      - name: Run JavaScript tests
         run: npm test
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust tests
+        working-directory: native/rust
+        run: cargo test --locked
+      - name: Build and test C++ core
+        run: |
+          cmake -S native/cpp -B build/native-cpp -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native-cpp --config Release
+          ctest --test-dir build/native-cpp --output-on-failure
+      - name: Run Python tool tests
+        run: python3 -m unittest discover -s tools/python -v
 
   build-windows:
     needs: tests
