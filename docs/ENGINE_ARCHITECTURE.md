@@ -1,33 +1,60 @@
-# Veltor Engine Architecture
+# Архитектура движка Veltor
 
-## Current state
+## Текущее состояние
 
-Veltor 0.3.0 Preview is an experimental desktop shell with a limited HTML parser, a limited CSS parser and a safe DOM construction layer. It is not yet a general-purpose browser engine. Website JavaScript execution, standards-complete layout, a full networking stack and site isolation are not implemented.
+Veltor 0.3.0 Preview — экспериментальная настольная оболочка с ограниченным HTML-парсером, CSS-парсером и безопасным построением DOM. Это пока не полноценный браузерный движок: исполнение JavaScript сайтов, полноценная раскладка по стандартам, собственный сетевой стек и изоляция сайтов не реализованы.
 
-## Language responsibilities
+## Языки и реальные модули
 
-| Technology | Intended responsibility | Bundled now? |
+| Язык | Назначение в проекте | Состояние |
 | --- | --- | --- |
-| JavaScript | Current UI, navigation logic and experimental engine modules | Yes, through Electron |
-| TypeScript | Gradual typing for UI modules after boundaries stabilize | No |
-| Rust | Candidate language for native engine core and memory-sensitive components | No |
-| JavaScript engine | Website script execution after sandbox and compatibility review | No separate engine |
-| Python | Developer tooling, test corpus preparation and performance analysis | No |
-| WebAssembly | Optional sandboxed modules after the host API exists | No |
+| JavaScript | UI, навигация и текущий экспериментальный рендерер | Используется приложением |
+| TypeScript | Общие типы и контракты движка | Добавлены контракты `src/engine/contracts.d.ts`, сборка типов пока не подключена |
+| C++20 | Нативные примитивы: токенизация HTML, проверка URL, лимиты входных данных | Исходники и CMake-тест |
+| Rust | Политика ресурсов, проверка URL, декодирование числовых сущностей | Crate и unit-тесты |
+| Python 3 | Инструменты разработчика и измерение базовой скорости обработки HTML-файлов | Утилита и unittest |
+| C | Может использоваться для узких ABI/системных интерфейсов, если появится необходимость | Отдельного C-модуля пока нет |
+| WebAssembly | Возможная песочница для будущих модулей | Пока не подключён |
 
-C++ remains an option for narrow platform integrations or third-party components. The project should not maintain parallel C++ and Rust implementations of the same engine modules. Select the first native-core language after benchmarks on supported Windows hardware.
+## Как собрать нативные модули
 
-Adding compilers and runtimes only to increase the language count would inflate installer size and memory. Each runtime needs a concrete feature, security boundary, tests and measured benefit before shipping.
+C++20 (нужны CMake и совместимый компилятор):
 
-## Engine milestones
+```bash
+cmake -S native/cpp -B build/native-cpp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native-cpp --config Release
+ctest --test-dir build/native-cpp --output-on-failure
+```
 
-1. **Foundation:** document, node, style, layout and paint data models; deterministic parser tests and malformed-input limits.
-2. **Networking:** asynchronous requests, redirects, timeouts, cache policy, proxy integration and certificate validation.
-3. **DOM and CSS:** tree model, CSS cascade, selector subset, computed styles and incremental layout.
-4. **Rendering:** paint list, rasterization, compositing and image/resource budgets.
-5. **JavaScript:** select a script engine only after API compatibility, sandboxing, process isolation, licensing and binary-size review.
-6. **Compatibility:** run HTML/CSS/DOM test corpora and document unsupported standards.
+Rust (нужен stable Rust toolchain):
 
-## Performance gates
+```bash
+cd native/rust
+cargo test --locked
+```
 
-Every milestone must measure cold-start time, idle and active RAM, CPU time, page-load timing, parser throughput and installer size on both a modern reference machine and low-end Windows hardware. Keep benchmark results with each milestone to identify regressions.
+Python 3:
+
+```bash
+python -m unittest discover -s tools/python -v
+python tools/python/veltor_tools/benchmark.py path/to/page.html --rounds 25
+```
+
+## Граница интеграции
+
+Нативные C++ и Rust модули сейчас являются отдельными проверяемыми библиотеками. Текущий рендерер приложения по-прежнему JavaScript. Межпроцессный мост, загрузка нативных библиотек в Electron, упаковка DLL и интеграционные тесты ещё не реализованы. Python — инструмент разработки, а не runtime сайтов. Это намеренно не запускает произвольный Python-код из веб-страниц.
+
+Следующий технический этап — выбрать один нативный backend после сравнения на целевых Windows-машинах, определить стабильный IPC/FFI-контракт, собрать и подписать бинарные артефакты, затем подключать функции постепенно. Не следует одновременно дублировать один и тот же движок на Rust и C++.
+
+## Этапы движка
+
+1. Базовые модели документа, узлов, стилей, layout и paint; тесты парсера и ограничения входа.
+2. Сетевые запросы, редиректы, тайм-ауты, кэш, прокси и проверка сертификатов.
+3. DOM, каскад CSS, селекторы, вычисленные стили и инкрементальная раскладка.
+4. Paint list, растеризация и композитинг.
+5. Выбор JS-движка сайтов после анализа совместимости, песочницы, изоляции процессов, лицензирования и размера.
+6. Тестирование HTML/CSS/DOM и документирование неподдерживаемых стандартов.
+
+## Контроль производительности
+
+Для каждого этапа измерять холодный запуск, RAM в простое и под нагрузкой, CPU, скорость парсинга, время загрузки и размер установщика — на современной машине и слабом Windows-ПК.
