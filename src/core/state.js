@@ -55,6 +55,8 @@ export class BrowserState {
   }
 
   close(id) {
+    const closing = this.tabs.find((tab) => tab.id === id);
+    if (closing) closing.requestId++;
     this.tabs = this.tabs.filter((tab) => tab.id !== id);
     if (this.activeId === id) this.activeId = this.tabs.at(-1)?.id ?? null;
     if (!this.active) this.newTab();
