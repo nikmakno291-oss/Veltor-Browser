@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("veltorRuntime", Object.freeze({
+  openExternal: (url) => ipcRenderer.invoke("veltor:external:open", url),
   getProxyState: () => ipcRenderer.invoke("veltor:proxy:get"),
   setProxy: (options) => ipcRenderer.invoke("veltor:proxy:set", options),
   setWebRTCProtection: (enabled) => ipcRenderer.invoke("veltor:privacy:webrtc", enabled),
