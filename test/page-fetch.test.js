@@ -103,3 +103,29 @@ test("desktop network rejects declared oversized responses before reading the bo
     /exceeds the selected memory limit/
   );
 });
+
+test("desktop network decodes non-UTF-8 pages using the declared charset", async () => {
+  const fakeNet = {
+    async fetch() {
+      return new Response(new Uint8Array([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]), {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=windows-1251" }
+      });
+    }
+  };
+  const result = await fetchPage(fakeNet, "https://example.com/", 1024);
+  assert.equal(result.text, "Привет");
+});
+
+test("desktop network falls back to UTF-8 for an unsupported declared charset", async () => {
+  const fakeNet = {
+    async fetch() {
+      return new Response("Hello", {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=unsupported-label" }
+      });
+    }
+  };
+  const result = await fetchPage(fakeNet, "https://example.com/", 1024);
+  assert.equal(result.text, "Hello");
+});
