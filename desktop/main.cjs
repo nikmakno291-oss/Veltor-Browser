@@ -109,6 +109,13 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
 }
 
+ipcMain.handle("veltor:external:open", async (event, target) => {
+  assertTrustedSender(event);
+  if (!isWebUrl(target)) throw new Error("Only HTTP and HTTPS links can be opened externally.");
+  await shell.openExternal(target);
+  return { opened: true };
+});
+
 ipcMain.handle("veltor:proxy:get", (event) => {
   assertTrustedSender(event);
   return { enabled: runtimeSettings.proxyEnabled, server: runtimeSettings.proxyServer };
