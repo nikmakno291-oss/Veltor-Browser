@@ -281,9 +281,137 @@ $("bookmark").addEventListener("click", () => {
 $("history").addEventListener("click", () => openPanel("history"));
 $("settings").addEventListener("click", () => openPanel("settings"));
 
-document.querySelectorAll("[data-url]").forEach((button) => {
-  button.addEventListener("click", () => navigate(button.dataset.url));
+const DEFAULT_SHORTCUTS = [
+  ["Google", "https://www.google.com"],
+  ["YouTube", "https://www.youtube.com"],
+  ["Wikipedia", "https://www.wikipedia.org"],
+  ["GitHub", "https://github.com"],
+  ["MDN", "https://developer.mozilla.org"],
+  ["ChatGPT", "https://chatgpt.com"],
+  ["Яндекс", "https://yandex.ru"],
+  ["Reddit", "https://www.reddit.com"]
+];
+
+function readCustomShortcuts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("veltor.shortcuts.v1") || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item) => {
+      if (!item || typeof item.title !== "string" || typeof item.url !== "string") return false;
+      try {
+        const url = new URL(item.url);
+        return ["http:", "https:"].includes(url.protocol) && item.title.trim().length > 0;
+      } catch { return false; }
+    }).slice(0, 8);
+  } catch { return []; }
+}
+
+function renderQuickLinks() {
+  const grid = $("quick-grid");
+  if (!grid) return;
+  grid.replaceChildren();
+
+  const addTile = (title, url, removable = false) => {
+    const tile = document.createElement(removable ? "div" : "button");
+    if (removable) tile.className = "quick-tile";
+    else tile.type = "button";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = removable ? "quick-site" : "";
+    open.setAttribute("aria-label", title);
+    const icon = document.createElement("img");
+    let domain = "";
+    try { domain = new URL(url).hostname; } catch {}
+    icon.src = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=64";
+    icon.alt = "";
+    icon.loading = "lazy";
+    const label = document.createElement("span");
+    label.textContent = title;
+    open.append(icon, label);
+    open.addEventListener("click", () => navigate(url));
+    if (removable) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "shortcut-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", (document.documentElement.lang === "en" ? "Remove " : "Удалить ") + title);
+      remove.addEventListener("click", () => {
+        const next = readCustomShortcuts().filter((item) => item.url !== url);
+        try { localStorage.setItem("veltor.shortcuts.v1", JSON.stringify(next)); } catch {}
+        renderQuickLinks();
+      });
+      tile.append(open, remove);
+    } else {
+      tile.append(icon, label);
+      tile.addEventListener("click", () => navigate(url));
+    }
+    grid.append(tile);
+  };
+
+  DEFAULT_SHORTCUTS.forEach(([title, url]) => addTile(title, url));
+  readCustomShortcuts().forEach((item) => addTile(item.title, item.url, true));
+
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "quick-add";
+  add.innerHTML = "<span aria-hidden=\"true\">+</span><span>" +
+    (document.documentElement.lang === "en" ? "Add website" : "Добавить сайт") + "</span>";
+  add.addEventListener("click", () => {
+    $("shortcut-form").hidden = false;
+    $("shortcut-title").focus();
+  });
+  grid.append(add);
+}
+
+const shortcutForm = $("shortcut-form");
+shortcutForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const titleInput = $("shortcut-title");
+  const urlInput = $("shortcut-url");
+  const error = $("shortcut-error");
+  let url;
+  try { url = new URL(urlInput.value.trim()); } catch {}
+  if (!url || !["http:", "https:"].includes(url.protocol)) {
+    error.textContent = document.documentElement.lang === "en"
+      ? "Enter a valid HTTP or HTTPS address."
+      : "Укажите корректный адрес, начинающийся с http:// или https://.";
+    return;
+  }
+  const shortcuts = readCustomShortcuts();
+  if (shortcuts.length >= 8) {
+    error.textContent = document.documentElement.lang === "en"
+      ? "You can add up to 8 custom websites."
+      : "Можно добавить не больше 8 своих сайтов.";
+    return;
+  }
+  if (shortcuts.some((item) => item.url === url.href) ||
+      DEFAULT_SHORTCUTS.some(([, address]) => address === url.href)) {
+    error.textContent = document.documentElement.lang === "en"
+      ? "This website is already on the start page."
+      : "Этот сайт уже есть на стартовой странице.";
+    return;
+  }
+  shortcuts.push({ title: titleInput.value.trim() || url.hostname, url: url.href });
+  try {
+    localStorage.setItem("veltor.shortcuts.v1", JSON.stringify(shortcuts));
+  } catch {
+    error.textContent = document.documentElement.lang === "en"
+      ? "Could not save the shortcut in browser storage."
+      : "Не удалось сохранить сайт в памяти браузера.";
+    return;
+  }
+  shortcutForm.reset();
+  shortcutForm.hidden = true;
+  error.textContent = "";
+  renderQuickLinks();
 });
+
+$("shortcut-cancel").addEventListener("click", () => {
+  shortcutForm.hidden = true;
+  $("shortcut-error").textContent = "";
+});
+
+renderQuickLinks();
 
 document.querySelectorAll("[data-panel]").forEach((button) => {
   button.addEventListener("click", () => {
