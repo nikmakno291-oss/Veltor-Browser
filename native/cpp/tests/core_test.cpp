@@ -1,8 +1,11 @@
 #include "veltor/core.hpp"
+#include "veltor/resource_guard.h"
 #include <cassert>
 #include <iostream>
 int main() {
     using namespace veltor;
+    assert(veltor_within_resource_budget(1024, 2048) == 1);
+    assert(veltor_within_resource_budget(2049, 2048) == 0);
     assert(is_web_url("https://example.com/path"));
     assert(is_web_url("HTTP://example.com"));
     assert(!is_web_url("javascript:alert(1)"));
