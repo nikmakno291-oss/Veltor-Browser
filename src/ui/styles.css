@@ -106,3 +106,34 @@ html[data-theme="light"] .quick-heading,html[data-theme="light"] .quick-grid spa
 html[data-theme="light"] .quick-grid button{background:rgba(255,255,255,.82);border-color:#d3dceb}
 html[data-theme="light"] .tool-card{background:#f5f7fb}
 html[data-theme="light"] .tool-input,html[data-theme="light"] .tool-notes{background:#fff;color:#172033;border-color:#cbd4e2}
+
+
+/* Custom start-page shortcuts */
+.quick-tile{position:relative;min-width:0}
+.quick-grid .quick-tile .quick-site{width:100%;height:100%;min-height:104px;padding:15px 10px;border:1px solid #ffffff19;border-radius:15px;background:rgba(16,27,48,.76);backdrop-filter:blur(12px);display:grid;justify-items:center;align-content:center;gap:9px;transition:transform .22s,border-color .22s,background .22s,box-shadow .22s}
+.quick-grid .quick-tile .quick-site:hover{transform:translateY(-5px);border-color:#8da8ff9c;background:rgba(36,53,84,.94);box-shadow:0 13px 28px #0004}
+.quick-grid .quick-tile .quick-site img{width:34px;height:34px;object-fit:contain;border-radius:10px;background:#fff;padding:5px}
+.quick-grid .quick-tile .quick-site span{font-size:12px;color:#e0e9ff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-grid .shortcut-remove{position:absolute;top:5px;right:5px;z-index:2;width:22px;height:22px;min-height:0;padding:0;border:1px solid #ffffff30;border-radius:50%;background:#111b2ddd;color:#fff;font-size:16px;line-height:1;opacity:0;transition:opacity .18s,transform .18s}
+.quick-tile:hover .shortcut-remove,.quick-tile:focus-within .shortcut-remove{opacity:1}
+.quick-grid .shortcut-remove:hover{transform:scale(1.08);background:#a83f54;color:#fff}
+.quick-grid .quick-add{border-style:dashed;background:rgba(16,27,48,.42);color:#c5d2ed;align-content:center;transition:transform .22s,border-color .22s,background .22s}
+.quick-grid .quick-add>span:first-child{display:grid;place-items:center;width:34px;height:34px;border:1px dashed #829dff88;border-radius:11px;color:#a9bdff;font-size:25px;line-height:1}
+.quick-grid .quick-add:hover{transform:translateY(-5px);border-color:#8da8ff;background:rgba(36,53,84,.8)}
+.shortcut-form{max-width:570px;margin:16px auto 0;padding:16px;display:grid;gap:9px;border:1px solid #536b9a66;border-radius:14px;background:rgba(14,24,42,.94);text-align:left;box-shadow:0 14px 38px #0004}
+.shortcut-form[hidden]{display:none}
+.shortcut-form-heading{font-size:12px;font-weight:700;color:#dce6ff}
+.shortcut-form input{width:100%;min-width:0;padding:10px 12px;border:1px solid #3a4d70;border-radius:8px;background:#202d45;color:#edf3ff;font:inherit;font-size:12px}
+.shortcut-form input:focus{outline:2px solid #829cff55;border-color:#829cff}
+.shortcut-form-actions{display:flex;gap:8px}
+.shortcut-form-actions button{padding:9px 13px;border:0;border-radius:8px;background:#829cff;color:#10182b;font-weight:700;cursor:pointer}
+.shortcut-form-actions .shortcut-cancel{background:#293750;color:#dce6ff}
+.shortcut-error{min-height:0;margin:0;color:#ff9ca7;font-size:11px}
+.shortcut-error:empty{display:none}
+html[data-theme="light"] .quick-grid .quick-tile .quick-site{background:rgba(255,255,255,.82);border-color:#d3dceb}
+html[data-theme="light"] .quick-grid .quick-tile .quick-site span{color:#23314a}
+html[data-theme="light"] .quick-grid .quick-add{background:rgba(255,255,255,.55);color:#23314a}
+html[data-theme="light"] .shortcut-form{background:rgba(255,255,255,.96);border-color:#cbd4e2}
+html[data-theme="light"] .shortcut-form-heading{color:#172033}
+html[data-theme="light"] .shortcut-form input{background:#fff;color:#172033;border-color:#cbd4e2}
+@media(max-width:700px){.quick-grid .shortcut-remove{opacity:1}}
