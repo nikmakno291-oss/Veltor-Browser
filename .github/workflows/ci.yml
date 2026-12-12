@@ -26,7 +26,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Run Rust tests
         working-directory: native/rust
-        run: cargo test --locked
+        run: cargo test
       - name: Build and test C++ core
         run: |
           cmake -S native/cpp -B build/native-cpp -DCMAKE_BUILD_TYPE=Release
