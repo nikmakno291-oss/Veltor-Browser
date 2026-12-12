@@ -459,13 +459,17 @@ const DEFAULT_SHORTCUTS = [
 
 function readCustomShortcuts() {
   try {
-    const saved = JSON.parse(localStorage.getItem("veltor.shortcuts.v1") || "[]");
+    const raw = localStorage.getItem("veltor.shortcuts.v1") || "[]";
+    if (raw.length > 64 * 1024) return [];
+    const saved = JSON.parse(raw);
     if (!Array.isArray(saved)) return [];
     return saved.filter((item) => {
-      if (!item || typeof item.title !== "string" || typeof item.url !== "string") return false;
+      if (!item || typeof item.title !== "string" || typeof item.url !== "string" ||
+          item.title.trim().length < 1 || item.title.length > 32 || item.url.length > 2048) return false;
       try {
         const url = new URL(item.url);
-        return ["http:", "https:"].includes(url.protocol) && item.title.trim().length > 0;
+        return ["http:", "https:"].includes(url.protocol) &&
+          !url.username && !url.password && item.title.trim().length > 0;
       } catch { return false; }
     }).slice(0, 8);
   } catch { return []; }
@@ -484,12 +488,10 @@ function renderQuickLinks() {
     open.type = "button";
     open.className = removable ? "quick-site" : "";
     open.setAttribute("aria-label", title);
-    const icon = document.createElement("img");
-    icon.src = new URL("/favicon.ico", url).href;
-    icon.alt = "";
-    icon.loading = "lazy";
-    icon.referrerPolicy = "no-referrer";
-    icon.addEventListener("error", () => { icon.hidden = true; }, { once: true });
+    const icon = document.createElement("b");
+    icon.className = "quick-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = Array.from(title.trim())[0]?.toUpperCase() || "V";
     const label = document.createElement("span");
     label.textContent = title;
     open.append(icon, label);
@@ -536,7 +538,7 @@ shortcutForm.addEventListener("submit", (event) => {
   const error = $("shortcut-error");
   let url;
   try { url = new URL(urlInput.value.trim()); } catch {}
-  if (!url || !["http:", "https:"].includes(url.protocol)) {
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
     error.textContent = document.documentElement.lang === "en"
       ? "Enter a valid HTTP or HTTPS address."
       : "Укажите корректный адрес, начинающийся с http:// или https://.";
