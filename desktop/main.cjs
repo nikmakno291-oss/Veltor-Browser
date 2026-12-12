@@ -1,12 +1,13 @@
 "use strict";
 
-const { app, BrowserWindow, shell, ipcMain, session, dialog } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, session, dialog, net } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const fs = require("node:fs/promises");
 const { execFile } = require("node:child_process");
 const { normalizeProxyServer } = require("./proxy-config.cjs");
 const { interpretDefenderExitCode } = require("./defender-result.cjs");
+const { fetchPage } = require("./page-fetch.cjs");
 
 const DEFAULT_RUNTIME_SETTINGS = {
   proxyEnabled: false,
@@ -17,6 +18,7 @@ const DEFAULT_RUNTIME_SETTINGS = {
 let runtimeSettings = { ...DEFAULT_RUNTIME_SETTINGS };
 let settingsPath = "";
 let mainWindow = null;
+const activePageRequests = new Map();
 
 function isWebUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
@@ -118,9 +120,54 @@ function createWindow() {
       if (isWebUrl(targetUrl)) shell.openExternal(targetUrl);
     }
   });
-  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.on("closed", () => {
+    for (const controller of activePageRequests.values()) controller.abort();
+    activePageRequests.clear();
+    mainWindow = null;
+  });
   mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
 }
+
+ipcMain.handle("veltor:page:fetch", async (event, options = {}) => {
+  assertTrustedSender(event);
+  if (!options || typeof options !== "object" ||
+      typeof options.requestId !== "string" ||
+      options.requestId.length < 1 || options.requestId.length > 128) {
+    throw new Error("Invalid page request identifier.");
+  }
+  if (activePageRequests.has(options.requestId)) {
+    throw new Error("A page request with this identifier is already active.");
+  }
+
+  const controller = new AbortController();
+  activePageRequests.set(options.requestId, controller);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+  try {
+    return await fetchPage(net, options.url, options.maxBytes, { signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("The page request timed out or was cancelled.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    if (activePageRequests.get(options.requestId) === controller) {
+      activePageRequests.delete(options.requestId);
+    }
+  }
+});
+
+ipcMain.handle("veltor:page:cancel", (event, requestId) => {
+  assertTrustedSender(event);
+  if (typeof requestId !== "string" || requestId.length > 128) {
+    throw new Error("Invalid page request identifier.");
+  }
+  const controller = activePageRequests.get(requestId);
+  if (!controller) return { cancelled: false };
+  controller.abort();
+  return { cancelled: true };
+});
 
 ipcMain.handle("veltor:external:open", async (event, target) => {
   assertTrustedSender(event);
@@ -136,6 +183,9 @@ ipcMain.handle("veltor:proxy:get", (event) => {
 
 ipcMain.handle("veltor:proxy:set", async (event, options = {}) => {
   assertTrustedSender(event);
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error("Invalid proxy settings.");
+  }
   const enabled = options.enabled === true;
   const server = enabled ? normalizeProxyServer(options.server) : "";
   const previous = { ...runtimeSettings };
