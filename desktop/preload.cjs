@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld("veltorRuntime", Object.freeze({
   setWebRTCProtection: (enabled) => ipcRenderer.invoke("veltor:privacy:webrtc", enabled),
   setPerformanceMode: (mode) => ipcRenderer.invoke("veltor:performance:set", mode),
   clearCache: () => ipcRenderer.invoke("veltor:cache:clear"),
-  getMemoryInfo: () => ipcRenderer.invoke("veltor:memory:get")
+  getMemoryInfo: () => ipcRenderer.invoke("veltor:memory:get"),
+  scanFileWithDefender: () => ipcRenderer.invoke("veltor:security:scan-file")
 }));
