@@ -1,8 +1,9 @@
 "use strict";
 
-const { app, BrowserWindow, shell, ipcMain, session } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, session, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const { execFile } = require("node:child_process");
 const { normalizeProxyServer } = require("./proxy-config.cjs");
 
 const DEFAULT_RUNTIME_SETTINGS = {
@@ -160,6 +161,89 @@ ipcMain.handle("veltor:cache:clear", async (event) => {
   assertTrustedSender(event);
   await session.defaultSession.clearCache();
   return { cleared: true };
+});
+
+async function findDefenderExecutable() {
+  const programData = process.env.ProgramData || "C:\\ProgramData";
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const platformDirectory = path.join(
+    programData, "Microsoft", "Windows Defender", "Platform"
+  );
+  const candidates = [];
+
+  try {
+    const entries = await fs.readdir(platformDirectory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        candidates.push(path.join(platformDirectory, entry.name, "MpCmdRun.exe"));
+      }
+    }
+  } catch {
+    // Older Windows Defender installations may use the fixed Program Files path.
+  }
+
+  candidates.push(path.join(programFiles, "Windows Defender", "MpCmdRun.exe"));
+  candidates.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch {
+      // Try the next known Defender location.
+    }
+  }
+  return null;
+}
+
+function executeDefenderScan(executable, targetPath) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      executable,
+      ["-Scan", "-ScanType", "3", "-File", targetPath],
+      { windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(new Error(
+            error.killed
+              ? "Microsoft Defender scan timed out."
+              : (stderr || error.message || "Microsoft Defender scan failed.")
+          ));
+          return;
+        }
+        resolve(String(stdout || stderr || "").slice(0, 4000));
+      }
+    );
+  });
+}
+
+ipcMain.handle("veltor:security:scan-file", async (event) => {
+  assertTrustedSender(event);
+  if (process.platform !== "win32") {
+    throw new Error("Windows Defender file scanning is available only on Windows.");
+  }
+
+  const selection = await dialog.showOpenDialog(mainWindow, {
+    title: "Select a file to scan with Microsoft Defender",
+    properties: ["openFile"]
+  });
+  if (selection.canceled || !selection.filePaths[0]) {
+    return { cancelled: true };
+  }
+
+  const targetPath = selection.filePaths[0];
+  const executable = await findDefenderExecutable();
+  if (!executable) {
+    throw new Error("Microsoft Defender command-line scanner was not found on this PC.");
+  }
+
+  const output = await executeDefenderScan(executable, targetPath);
+  return {
+    cancelled: false,
+    fileName: path.basename(targetPath),
+    output,
+    message: "Scan completed. Open Windows Security → Protection history to review detections."
+  };
 });
 
 ipcMain.handle("veltor:memory:get", (event) => {
