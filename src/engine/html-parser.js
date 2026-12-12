@@ -1,5 +1,6 @@
 const MAX_TREE_DEPTH = 256;
 const MAX_TREE_NODES = 100000;
+const MAX_TOKEN_COUNT = 250000;
 
 const VOID_TAGS = new Set([
   "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -90,9 +91,14 @@ export function parseHTML(source) {
   const stack = [root];
   let nodeCount = 1;
   const input = String(source ?? "");
-  const tokens = input.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g) || [];
+  const tokenPattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g;
+  let tokenCount = 0;
 
-  for (const token of tokens) {
+  for (const tokenMatch of input.matchAll(tokenPattern)) {
+    if (++tokenCount > MAX_TOKEN_COUNT) {
+      throw new Error("HTML document contains too many tokens to process safely.");
+    }
+    const token = tokenMatch[0];
     if (token.startsWith("<!--") || /^<!/i.test(token)) continue;
 
     if (/^<\//.test(token)) {
