@@ -1,5 +1,5 @@
 const SAFE_PROPERTIES = new Set([
-  "color", "background", "background-color", "font-size", "font-weight",
+  "color", "background-color", "font-size", "font-weight",
   "font-family", "font-style", "text-align", "text-decoration",
   "margin", "margin-top", "margin-bottom", "padding", "padding-left",
   "padding-right", "display", "width", "max-width", "border",
