@@ -4,8 +4,10 @@ const ALLOWED_TAGS = new Set(["html","body","header","footer","nav","main","a","
 const ALLOWED_ATTRS = new Set(["id","class","title","alt","width","height","colspan","rowspan","type","value","placeholder","name"]);
 
 function safeUrl(value, baseUrl, attributeName) {
+  if (typeof value !== "string" || value.length > 2048) return null;
   try {
     const url = new URL(value, baseUrl);
+    if (url.username || url.password || url.href.length > 2048) return null;
     if (attributeName === "href" &&
         ["http:", "https:", "mailto:"].includes(url.protocol)) return url.href;
     if (attributeName === "src" &&
