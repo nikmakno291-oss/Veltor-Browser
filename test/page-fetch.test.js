@@ -38,6 +38,21 @@ test("desktop network follows safe relative redirects and preserves the final UR
   assert.equal(calls[0].options.credentials, "omit");
 });
 
+test("desktop network rejects oversized redirect destinations", async () => {
+  const fakeNet = {
+    async fetch() {
+      return new Response(null, {
+        status: 302,
+        headers: { location: "/" + "x".repeat(3000) }
+      });
+    }
+  };
+  await assert.rejects(
+    fetchPage(fakeNet, "https://example.com/", 1024),
+    /oversized redirect address/
+  );
+});
+
 test("desktop network rejects redirects to unsupported schemes", async () => {
   const fakeNet = {
     async fetch() {
