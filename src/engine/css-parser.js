@@ -31,7 +31,7 @@ function hasOversizedDimension(property, value) {
   const maximum = MAX_DIMENSION_BY_PROPERTY[property];
   if (maximum === undefined) return false;
 
-  const dimensions = value.matchAll(/(?:^|[\\s,])(-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)(?:px|em|rem|%|vh|vw)?(?=$|[\\s,])/gi);
+  const dimensions = value.matchAll(/(?:^|[\s,])(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(?:px|em|rem|%|vh|vw)?(?=$|[\s,])/gi);
   for (const dimension of dimensions) {
     const number = Number(dimension[1]);
     if (!Number.isFinite(number) || Math.abs(number) > maximum) return true;
@@ -92,7 +92,8 @@ export function parseCSS(source) {
       const value = part.slice(separator + 1).trim();
       if (!SAFE_PROPERTIES.has(property) || !value ||
           value.length > MAX_VALUE_LENGTH ||
-          /[<>\\]|url\s*\(|expression\s*\(|@import|behavior\s*:|-moz-binding|image-set\s*\(/i.test(value)) {
+          /[<>\\]|url\s*\(|expression\s*\(|var\s*\(|calc\s*\(|min\s*\(|max\s*\(|clamp\s*\(|attr\s*\(|@import|behavior\s*:|-moz-binding|image-set\s*\(|paint\s*\(/i.test(value) ||
+          hasOversizedDimension(property, value)) {
         continue;
       }
       declarations[property] = value;
