@@ -6,6 +6,7 @@ import { normalizeAddress } from "./core/url.js";
 import { Storage } from "./core/storage.js";
 import { t, getLanguage, setLanguage, applyTranslations } from "./core/i18n.js";
 import { PreferencesStore } from "./core/preferences.js";
+import { handleBrowserShortcut } from "./core/keybindings.js";
 
 const state = new BrowserState();
 const storage = new Storage();
@@ -836,27 +837,36 @@ function openPanel(kind) {
 }
 
 document.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
-    event.preventDefault();
-    address.focus();
-    address.select();
-  }
-
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "t") {
-    event.preventDefault();
-    createTab();
-  }
-
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "w") {
-    event.preventDefault();
-    const tab = activeTab();
-    if (tab) {
+  handleBrowserShortcut(event, {
+    focusAddress: () => {
+      address.focus();
+      address.select();
+    },
+    newTab: () => {
+      createTab();
+      address.focus();
+    },
+    closeTab: () => {
+      const tab = activeTab();
+      if (!tab) return;
       tab.requestId++;
       state.close(tab.id);
       renderTabs();
       showActive();
+    },
+    reload: () => {
+      const tab = activeTab();
+      if (tab?.url) navigate(tab.url, { record: false, history: "none" });
+    },
+    back: () => {
+      const previous = activeTab()?.go(-1);
+      if (previous) navigate(previous, { record: false, history: "none" });
+    },
+    forward: () => {
+      const next = activeTab()?.go(1);
+      if (next) navigate(next, { record: false, history: "none" });
     }
-  }
+  });
 
   if (event.key === "Escape") panel.hidden = true;
 });
