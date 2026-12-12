@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElementFromTree } from "../src/engine/renderer.js";
+import { parseHTML } from "../src/engine/html-parser.js";
 
 function installFakeDocument() {
   const created = [];
@@ -81,6 +82,31 @@ test("renderer rejects data images and removes script and iframe elements", () =
     assert.equal(fragment.children[0].attributes.src, undefined);
     assert.equal(fragment.children[0].attributes.onerror, undefined);
     assert.equal(fragment.children[0].loading, "lazy");
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test("renderer preserves standard HTML body and semantic containers while hiding head metadata", () => {
+  const previous = globalThis.document;
+  const { fake } = installFakeDocument();
+  globalThis.document = fake;
+  try {
+    const tree = parseHTML(
+      "<!doctype html><html><head><title>Page title</title>" +
+      "<style>body { color: red; }</style></head>" +
+      "<body><header>Top</header><main><h1>Visible heading</h1></main></body></html>"
+    );
+    const fragment = createElementFromTree(tree, "https://example.com/");
+    assert.equal(tree.title, "Page title");
+    assert.equal(fragment.children.length, 1);
+    const html = fragment.children[0];
+    assert.equal(html.tagName, "HTML");
+    assert.equal(html.children.length, 1);
+    const body = html.children[0];
+    assert.equal(body.tagName, "BODY");
+    assert.deepEqual(body.children.map((node) => node.tagName), ["HEADER", "MAIN"]);
+    assert.equal(body.children[1].children[0].tagName, "H1");
   } finally {
     globalThis.document = previous;
   }
