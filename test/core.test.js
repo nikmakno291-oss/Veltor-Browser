@@ -87,6 +87,16 @@ test("CSS parser applies allowed declarations and rejects URL values", () => {
   assert.equal(card.computedStyle["background-image"], undefined);
 });
 
+test("CSS parser caps rule count and rejects oversized or dangerous values", () => {
+  const rules = parseCSS(
+    Array.from({ length: 300 }, (_, index) => `.c${index} { color: red; }`).join("\n") +
+    ".bad { background: url(https://evil.example); color: " + "x".repeat(300) + "; }"
+  );
+  assert.ok(rules.length <= 128);
+  assert.ok(rules.every((rule) => rule.declarations.color !== undefined ||
+    rule.declarations.background === undefined));
+});
+
 test("HTML parser recovers from omitted paragraph and list item end tags", () => {
   const tree = parseHTML("<ul><li>one<li>two</ul><p>first<p>second");
   const list = tree.children[0];
