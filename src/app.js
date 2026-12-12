@@ -15,82 +15,357 @@ const page = $("rendered-page");
 const status = $("status");
 const panel = $("panel");
 
-function setStatus(message){status.textContent=message}
-function activeTab(){return state.active}
-function renderTabs(){
+function setStatus(message) {
+  status.textContent = message;
+}
+
+function activeTab() {
+  return state.active;
+}
+
+function renderTabs() {
   tabsNode.replaceChildren();
-  state.tabs.forEach(tab=>{
-    const button=document.createElement("button");
-    button.className="tab"+(tab.id===state.activeId?" active":"");
-    button.setAttribute("role","tab");
-    const title=document.createElement("span");title.className="tab-title";title.textContent=tab.title;
-    const close=document.createElement("span");close.className="tab-close";close.textContent="×";
-    close.addEventListener("click",e=>{e.stopPropagation();state.close(tab.id);renderTabs();showActive()});
-    button.append(title,close);button.addEventListener("click",()=>{state.activate(tab.id);renderTabs();showActive()});
+
+  state.tabs.forEach((tab) => {
+    const button = document.createElement("button");
+    button.className = "tab" + (tab.id === state.activeId ? " active" : "");
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", String(tab.id === state.activeId));
+
+    const title = document.createElement("span");
+    title.className = "tab-title";
+    title.textContent = tab.title;
+
+    const close = document.createElement("span");
+    close.className = "tab-close";
+    close.textContent = "×";
+    close.setAttribute("role", "button");
+    close.setAttribute("aria-label", "Закрыть вкладку");
+
+    close.addEventListener("click", (event) => {
+      event.stopPropagation();
+      state.close(tab.id);
+      renderTabs();
+      showActive();
+    });
+
+    button.append(title, close);
+    button.addEventListener("click", () => {
+      state.activate(tab.id);
+      renderTabs();
+      showActive();
+    });
     tabsNode.append(button);
   });
 }
-function showActive(){
-  const tab=activeTab();if(!tab)return;
-  address.value=tab.url||"";
-  if(tab.document){welcome.hidden=true;page.hidden=false;page.replaceChildren(tab.document.cloneNode(true))}
-  else{welcome.hidden=false;page.hidden=true}
-}
-async function navigate(raw,{record=true}={}){
-  const url=normalizeAddress(raw);
-  if(!url){setStatus("Введите адрес сайта или поисковый запрос");return}
-  const tab=activeTab();tab.url=url;tab.push(url);tab.title="Загрузка…";tab.document=null;
-  address.value=url;renderTabs();showActive();setStatus("Загрузка: "+url);
-  try{
-    const response=await fetch(url,{redirect:"follow",credentials:"omit"});
-    if(!response.ok)throw new Error("HTTP "+response.status);
-    const type=response.headers.get("content-type")||"";
-    if(!type.includes("text/html")&&!type.includes("text/plain"))throw new Error("Этот тип содержимого пока не поддерживается");
-    const source=await response.text();
-    const tree=parseHTML(source);
-    const styles=parseCSS(extractInlineCSS(tree));
-    applyStyles(tree,styles);
-    const fragment=createElementFromTree(tree);
-    tab.document=fragment;tab.title=tree.title||new URL(url).hostname;
-    if(record)storage.addHistory({url,title:tab.title,visitedAt:Date.now()});
-    renderTabs();showActive();setStatus("Документ разобран экспериментальным движком Veltor");
-    $("security-indicator").textContent=new URL(url).protocol==="https:"?"◆":"◇";
-  }catch(error){
-    tab.title="Не удалось открыть";
-    const message=document.createElement("section");
-    const heading=document.createElement("h2");heading.textContent="Страница недоступна";
-    const detail=document.createElement("p");detail.textContent=error.message;
-    const hint=document.createElement("p");hint.textContent="В этой ранней версии сетевые запросы ограничены правилами CORS сайта. Для полноценной навигации понадобится отдельный сетевой слой браузера.";
-    message.append(heading,detail,hint);tab.document=message;renderTabs();showActive();setStatus("Ошибка загрузки");
+
+function showActive() {
+  const tab = activeTab();
+  if (!tab) return;
+
+  address.value = tab.url || "";
+  if (tab.document) {
+    welcome.hidden = true;
+    page.hidden = false;
+    page.replaceChildren(tab.document.cloneNode(true));
+  } else {
+    welcome.hidden = false;
+    page.hidden = true;
   }
+
+  $("security-indicator").textContent =
+    tab.url && tab.url.startsWith("https:") ? "◆" : "◇";
 }
-function extractInlineCSS(tree){
-  const chunks=[];const walk=n=>{if(n.tagName==="style")chunks.push((n.children||[]).map(child=>child.text||"").join(""));(n.children||[]).forEach(walk)};
-  walk(tree);return chunks.join("\n");
+
+function updateVisibleTab(tab, message) {
+  renderTabs();
+  if (activeTab() !== tab) return;
+  showActive();
+  if (message) setStatus(message);
 }
-function submit(value){navigate(value)}
-$("address-form").addEventListener("submit",e=>{e.preventDefault();submit(address.value)});
-$("welcome-search").addEventListener("submit",e=>{e.preventDefault();submit($("welcome-input").value)});
-$("new-tab").addEventListener("click",()=>{state.newTab();renderTabs();showActive();address.focus()});
-$("back").addEventListener("click",()=>{const t=activeTab();const previous=t.go(-1);if(previous)navigate(previous,{record:false})});
-$("forward").addEventListener("click",()=>{const t=activeTab();const next=t.go(1);if(next)navigate(next,{record:false})});
-$("reload").addEventListener("click",()=>activeTab()?.url&&navigate(activeTab().url,{record:false}));
-$("home").addEventListener("click",()=>{const t=activeTab();t.url="";t.document=null;t.title="Новая вкладка";showActive();renderTabs()});
-$("bookmark").addEventListener("click",()=>{const t=activeTab();if(t.url){storage.addBookmark({url:t.url,title:t.title});setStatus("Добавлено в закладки")}});
-$("history").addEventListener("click",()=>openPanel("history"));
-$("settings").addEventListener("click",()=>openPanel("settings"));
-document.querySelectorAll("[data-url]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.url)));
-document.querySelectorAll("[data-panel]").forEach(b=>b.addEventListener("click",()=>openPanel(b.dataset.panel)));
-function openPanel(kind){
-  panel.hidden=false;panel.replaceChildren();
-  const h=document.createElement("h2");h.textContent=kind==="settings"?"Настройки Veltor":kind==="bookmarks"?"Закладки":"История";panel.append(h);
-  if(kind==="settings"){
-    ["Версия: 0.1.0 Preview","Движок: Veltor Experimental","JavaScript engine: ещё не реализован","Сетевой слой: Fetch API (ограничен CORS)","Приватность: запросы без credentials"].forEach(x=>{const p=document.createElement("div");p.className="panel-item";p.textContent=x;panel.append(p)});
+
+async function navigate(raw, { record = true, history = "push" } = {}) {
+  const url = normalizeAddress(raw);
+  if (!url) {
+    setStatus("Введите адрес сайта или поисковый запрос");
     return;
   }
-  const items=kind==="bookmarks"?storage.getBookmarks():storage.getHistory();
-  if(!items.length){const p=document.createElement("p");p.className="panel-item";p.textContent="Пока здесь пусто";panel.append(p)}
-  items.slice().reverse().forEach(item=>{const row=document.createElement("div");row.className="panel-item";row.textContent=item.title+" · "+item.url;row.addEventListener("click",()=>{panel.hidden=true;navigate(item.url)});panel.append(row)});
+
+  const tab = activeTab();
+  if (!tab) return;
+
+  const requestId = ++tab.requestId;
+  tab.url = url;
+  if (history === "push") tab.push(url);
+  tab.title = "Загрузка…";
+  tab.document = null;
+
+  updateVisibleTab(tab, "Загрузка: " + url);
+
+  try {
+    const response = await fetch(url, {
+      redirect: "follow",
+      credentials: "omit"
+    });
+
+    if (!response.ok) throw new Error("HTTP " + response.status);
+
+    const type = response.headers.get("content-type") || "";
+    if (!type.includes("text/html") && !type.includes("text/plain")) {
+      throw new Error("Этот тип содержимого пока не поддерживается");
+    }
+
+    const source = await response.text();
+    if (requestId !== tab.requestId) return;
+
+    const tree = parseHTML(source);
+    const styles = parseCSS(extractInlineCSS(tree));
+    applyStyles(tree, styles);
+
+    tab.document = createElementFromTree(tree);
+    tab.title = tree.title || new URL(url).hostname;
+
+    if (record) {
+      storage.addHistory({
+        url,
+        title: tab.title,
+        visitedAt: Date.now()
+      });
+    }
+
+    updateVisibleTab(tab, "Документ обработан экспериментальным движком Veltor");
+  } catch (error) {
+    if (requestId !== tab.requestId) return;
+
+    const message = document.createElement("section");
+    const heading = document.createElement("h2");
+    heading.textContent = "Страница недоступна";
+
+    const detail = document.createElement("p");
+    detail.textContent = error.message;
+
+    const hint = document.createElement("p");
+    hint.textContent =
+      "В этой версии сетевые запросы выполняются через Fetch API и могут блокироваться политикой CORS сайта.";
+
+    message.append(heading, detail, hint);
+    tab.document = message;
+    tab.title = "Не удалось открыть";
+    updateVisibleTab(tab, "Ошибка загрузки");
+  }
 }
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="l"){e.preventDefault();address.focus();address.select()}if(e.key==="Escape")panel.hidden=true});
-state.newTab();renderTabs();showActive();
+
+function extractInlineCSS(tree) {
+  const chunks = [];
+
+  const walk = (node) => {
+    if (node.tagName === "style") {
+      chunks.push((node.children || []).map((child) => child.text || "").join(""));
+    }
+    (node.children || []).forEach(walk);
+  };
+
+  walk(tree);
+  return chunks.join("\n");
+}
+
+function openFromInput(value) {
+  navigate(value);
+}
+
+$("address-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  openFromInput(address.value);
+});
+
+$("welcome-search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  openFromInput($("welcome-input").value);
+});
+
+$("new-tab").addEventListener("click", () => {
+  state.newTab();
+  renderTabs();
+  showActive();
+  address.focus();
+});
+
+$("back").addEventListener("click", () => {
+  const tab = activeTab();
+  const previous = tab?.go(-1);
+  if (previous) navigate(previous, { record: false, history: "none" });
+});
+
+$("forward").addEventListener("click", () => {
+  const tab = activeTab();
+  const next = tab?.go(1);
+  if (next) navigate(next, { record: false, history: "none" });
+});
+
+$("reload").addEventListener("click", () => {
+  if (activeTab()?.url) {
+    navigate(activeTab().url, { record: false, history: "none" });
+  }
+});
+
+$("home").addEventListener("click", () => {
+  const tab = activeTab();
+  if (!tab) return;
+  tab.requestId++;
+  tab.url = "";
+  tab.title = "Новая вкладка";
+  tab.document = null;
+  tab.entries = [];
+  tab.index = -1;
+  showActive();
+  renderTabs();
+  setStatus("Новая вкладка");
+});
+
+$("bookmark").addEventListener("click", () => {
+  const tab = activeTab();
+  if (!tab?.url) return;
+  storage.addBookmark({ url: tab.url, title: tab.title });
+  setStatus("Добавлено в закладки");
+});
+
+$("history").addEventListener("click", () => openPanel("history"));
+$("settings").addEventListener("click", () => openPanel("settings"));
+
+document.querySelectorAll("[data-url]").forEach((button) => {
+  button.addEventListener("click", () => navigate(button.dataset.url));
+});
+
+document.querySelectorAll("[data-panel]").forEach((button) => {
+  button.addEventListener("click", () => openPanel(button.dataset.panel));
+});
+
+function createPanelItem(item, kind) {
+  const row = document.createElement("div");
+  row.className = "panel-item";
+
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "panel-item-open";
+  open.textContent = (item.title || item.url) + " · " + item.url;
+  open.addEventListener("click", () => {
+    panel.hidden = true;
+    navigate(item.url);
+  });
+  row.append(open);
+
+  if (kind === "bookmarks") {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Удалить";
+    remove.setAttribute("aria-label", "Удалить закладку");
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      storage.removeBookmark(item.url);
+      openPanel("bookmarks");
+      setStatus("Закладка удалена");
+    });
+    row.append(remove);
+  }
+
+  return row;
+}
+
+function openPanel(kind) {
+  panel.hidden = false;
+  panel.replaceChildren();
+
+  const header = document.createElement("div");
+  header.className = "panel-header";
+
+  const heading = document.createElement("h2");
+  heading.textContent =
+    kind === "settings" ? "Настройки Veltor" :
+    kind === "bookmarks" ? "Закладки" : "История";
+
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "panel-close";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Закрыть панель");
+  close.addEventListener("click", () => { panel.hidden = true; });
+
+  header.append(heading, close);
+  panel.append(header);
+
+  if (kind === "settings") {
+    [
+      "Версия: 0.1.0 Preview",
+      "Движок: Veltor Experimental",
+      "JavaScript сайтов: пока не поддерживается",
+      "Сеть: Fetch API, ограничения CORS",
+      "Приватность: запросы без credentials"
+    ].forEach((value) => {
+      const row = document.createElement("div");
+      row.className = "panel-item";
+      row.textContent = value;
+      panel.append(row);
+    });
+    return;
+  }
+
+  const items = kind === "bookmarks" ?
+    storage.getBookmarks() : storage.getHistory();
+
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "panel-item";
+    empty.textContent = "Пока здесь пусто";
+    panel.append(empty);
+    return;
+  }
+
+  items.slice().reverse().forEach((item) => {
+    panel.append(createPanelItem(item, kind));
+  });
+
+  if (kind === "history") {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "panel-action";
+    clear.textContent = "Очистить историю";
+    clear.addEventListener("click", () => {
+      storage.clearHistory();
+      openPanel("history");
+      setStatus("История очищена");
+    });
+    panel.append(clear);
+  }
+}
+
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
+    event.preventDefault();
+    address.focus();
+    address.select();
+  }
+
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "t") {
+    event.preventDefault();
+    state.newTab();
+    renderTabs();
+    showActive();
+  }
+
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "w") {
+    event.preventDefault();
+    const tab = activeTab();
+    if (tab) {
+      tab.requestId++;
+      state.close(tab.id);
+      renderTabs();
+      showActive();
+    }
+  }
+
+  if (event.key === "Escape") panel.hidden = true;
+});
+
+state.newTab();
+renderTabs();
+showActive();
