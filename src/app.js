@@ -29,6 +29,16 @@ function activeTab() {
   return state.active;
 }
 
+function cancelTabRequest(tab) {
+  if (!tab) return;
+  tab.abortController?.abort();
+  tab.abortController = null;
+  if (tab.runtimeRequestId && window.veltorRuntime?.cancelPageFetch) {
+    window.veltorRuntime.cancelPageFetch(tab.runtimeRequestId).catch(() => {});
+  }
+  tab.runtimeRequestId = null;
+}
+
 function createTab() {
   const mode = preferences.get("memoryMode");
   const limit = mode === "low" ? 1 : mode === "performance" ? 12 : 8;
@@ -86,6 +96,7 @@ function renderTabs() {
 
     close.addEventListener("click", (event) => {
       event.stopPropagation();
+      cancelTabRequest(tab);
       state.close(tab.id);
       renderTabs();
       showActive();
@@ -219,7 +230,17 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   const tab = activeTab();
   if (!tab) return;
 
+  cancelTabRequest(tab);
   const requestId = ++tab.requestId;
+  const requestKey = "tab-" + tab.id + "-request-" + requestId;
+  const memoryMode = preferences.get("memoryMode");
+  const maxDocumentBytes = memoryMode === "low" ? 1024 * 1024 :
+    memoryMode === "performance" ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
+  const useDesktopNetwork = typeof window.veltorRuntime?.fetchPage === "function";
+  const controller = useDesktopNetwork ? null : new AbortController();
+
+  tab.runtimeRequestId = useDesktopNetwork ? requestKey : null;
+  tab.abortController = controller;
   tab.url = url;
   if (history === "push") tab.push(url);
   tab.title = t("loading");
@@ -228,31 +249,40 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
 
   updateVisibleTab(tab, t("loadingUrl") + url);
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  const timeoutId = controller
+    ? setTimeout(() => controller.abort(), 30000)
+    : null;
 
   try {
-    const response = await fetch(url, {
-      redirect: "follow",
-      credentials: "omit",
-      signal: controller.signal
-    });
+    const response = useDesktopNetwork
+      ? await window.veltorRuntime.fetchPage(url, maxDocumentBytes, requestKey)
+      : await fetch(url, {
+          redirect: "follow",
+          credentials: "omit",
+          signal: controller.signal
+        });
 
+    if (requestId !== tab.requestId) return;
     if (!response.ok) throw new Error("HTTP " + response.status);
 
-    const type = response.headers.get("content-type") || "";
+    const type = (useDesktopNetwork
+      ? response.contentType
+      : response.headers.get("content-type") || "").toLowerCase();
+
     if (!type.includes("text/html") && !type.includes("text/plain")) {
       throw new Error(t("unsupportedType"));
     }
 
-    const memoryMode = preferences.get("memoryMode");
-    const maxDocumentBytes = memoryMode === "low" ? 1024 * 1024 :
-      memoryMode === "performance" ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
-    const declaredLength = Number(response.headers.get("content-length") || 0);
+    const declaredLength = useDesktopNetwork
+      ? 0
+      : Number(response.headers.get("content-length") || 0);
     if (declaredLength > maxDocumentBytes) {
       throw new Error(t("documentTooLarge"));
     }
-    const source = await readResponseTextLimited(response, maxDocumentBytes);
+
+    const source = useDesktopNetwork
+      ? response.text
+      : await readResponseTextLimited(response, maxDocumentBytes);
     if (requestId !== tab.requestId) return;
 
     const finalUrl = response.url || url;
@@ -278,19 +308,18 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   } catch (error) {
     if (requestId !== tab.requestId) return;
 
-    tab.securityReport = scanPageSource("", url);
+    tab.securityReport = scanPageSource("", tab.url || url);
     const message = document.createElement("section");
     const heading = document.createElement("h2");
     heading.textContent = t("pageUnavailable");
 
     const detail = document.createElement("p");
-    detail.textContent = error.message;
+    const timedOut = error.name === "AbortError" ||
+      /timed out/i.test(String(error.message || ""));
+    detail.textContent = timedOut ? t("loadTimeout") : error.message;
 
     const hint = document.createElement("p");
-    if (error.name === "AbortError") {
-      detail.textContent = t("loadTimeout");
-    }
-    hint.textContent = error.name === "TypeError" ? t("corsHint") : "";
+    hint.textContent = error.name === "TypeError" && !useDesktopNetwork ? t("corsHint") : "";
     hint.hidden = !hint.textContent;
 
     const external = document.createElement("button");
@@ -313,7 +342,9 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     tab.title = t("pageUnavailable");
     updateVisibleTab(tab, t("loadError"));
   } finally {
-    clearTimeout(timeoutId);
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    if (tab.abortController === controller) tab.abortController = null;
+    if (tab.runtimeRequestId === requestKey) tab.runtimeRequestId = null;
   }
 }
 
@@ -392,6 +423,7 @@ $("reload").addEventListener("click", () => {
 $("home").addEventListener("click", () => {
   const tab = activeTab();
   if (!tab) return;
+  cancelTabRequest(tab);
   tab.requestId++;
   tab.url = "";
   tab.title = t("newTab");
@@ -1007,7 +1039,7 @@ document.addEventListener("keydown", (event) => {
     closeTab: () => {
       const tab = activeTab();
       if (!tab) return;
-      tab.requestId++;
+      cancelTabRequest(tab);
       state.close(tab.id);
       renderTabs();
       showActive();
