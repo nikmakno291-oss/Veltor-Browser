@@ -81,6 +81,15 @@ test("HTML tokenizer keeps greater-than characters inside quoted attributes", ()
   assert.equal(tree.children[0].children.map((node) => node.text || "").join(""), "2 < 3 > 1");
 });
 
+test("HTML parser bounds attribute count and rejects oversized attribute values", () => {
+  const attributes = Array.from({ length: 300 }, (_, index) => `data-${index}="x"`).join(" ");
+  const longValue = "y".repeat(9000);
+  const tree = parseHTML(`<div ${attributes} title="${longValue}"></div>`);
+  const node = tree.children[0];
+  assert.equal(Object.keys(node.attributes).length, 128);
+  assert.equal(node.attributes.title, undefined);
+});
+
 test("CSS parser applies allowed declarations and rejects URL values", () => {
   const tree = parseHTML('<div class="card">Hello</div>');
   const rules = parseCSS(
