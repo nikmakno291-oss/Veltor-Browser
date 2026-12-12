@@ -137,3 +137,12 @@ html[data-theme="light"] .shortcut-form{background:rgba(255,255,255,.96);border-
 html[data-theme="light"] .shortcut-form-heading{color:#172033}
 html[data-theme="light"] .shortcut-form input{background:#fff;color:#172033;border-color:#cbd4e2}
 @media(max-width:700px){.quick-grid .shortcut-remove{opacity:1}}
+
+
+/* Ultra-low-memory profile: avoid expensive compositing and decorative paint */
+.memory-low .welcome::before{background-image:linear-gradient(180deg,#101a2d,#0b1020)!important;backdrop-filter:none!important;box-shadow:none!important}
+.memory-low .quick-grid button,.memory-low .panel,.memory-low .welcome-search,.memory-low .welcome-logo{backdrop-filter:none!important;box-shadow:none!important}
+.memory-low .quick-grid button:hover,.memory-low .quick-grid .quick-tile .quick-site:hover,.memory-low .welcome-logo:hover{transform:none!important}
+.memory-low .status,.memory-low .panel{box-shadow:none!important}
+.memory-low .welcome h1,.memory-low .welcome-subtitle{animation:none!important}
+.memory-low .quick-grid button{transition:none!important}
