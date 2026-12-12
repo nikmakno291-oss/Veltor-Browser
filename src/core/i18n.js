@@ -43,7 +43,8 @@ const dictionaries = {
     defenderScanHelp: "Выберите файл на компьютере. Veltor передаст его встроенному Microsoft Defender. Это не заменяет постоянную защиту Windows.",
     defenderScanButton: "Выбрать файл и проверить",
     defenderScanStarting: "Откройте файл для проверки в Microsoft Defender…",
-    defenderScanCompleted: "Проверка файла «{file}» завершена. Подробности и обнаружения смотрите в Журнале защиты Windows.",
+    defenderScanCompleted: "Сканирование файла «{file}» завершилось. Это не отдельная гарантия безопасности; подробности смотрите в выводе и Журнале защиты Windows.",
+    defenderScanReview: "Проверка файла «{file}» требует внимания: обнаружение, необходимость действия пользователя или ошибка сканирования. Проверьте вывод и Журнал защиты Windows.",
     defenderScanCancelled: "Выбор файла отменён.",
     defenderScanError: "Не удалось выполнить проверку Microsoft Defender:",
 
@@ -137,7 +138,8 @@ const dictionaries = {
     defenderScanHelp: "Choose a file on this PC. Veltor will pass it to the built-in Microsoft Defender. This does not replace Windows real-time protection.",
     defenderScanButton: "Choose file and scan",
     defenderScanStarting: "Choose a file to scan with Microsoft Defender…",
-    defenderScanCompleted: "Scan of “{file}” completed. Review details and detections in Windows Protection history.",
+    defenderScanCompleted: "The scan of “{file}” finished. This is not a separate guarantee that the file is safe; review the output and Windows Protection history.",
+    defenderScanReview: "The scan of “{file}” needs attention: a detection, required user action, or scan error may have occurred. Review the output and Windows Protection history.",
     defenderScanCancelled: "File selection cancelled.",
     defenderScanError: "Microsoft Defender scan failed:",
 
