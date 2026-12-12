@@ -75,6 +75,11 @@ test("HTML parser extracts title and decodes common entities", () => {
   assert.equal(tree.children[1].children[0].text, "2 < 3");
 });
 
+test("HTML parser bounds extracted title length", () => {
+  const tree = parseHTML("<title>" + "A".repeat(10000) + "</title>");
+  assert.equal(tree.title.length, 512);
+});
+
 test("HTML tokenizer keeps greater-than characters inside quoted attributes", () => {
   const tree = parseHTML('<p title="a > b">2 < 3 &gt; 1</p>');
   assert.equal(tree.children[0].attributes.title, "a > b");
