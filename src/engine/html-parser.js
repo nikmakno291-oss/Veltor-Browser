@@ -85,13 +85,13 @@ export function parseHTML(source) {
   };
   const stack = [root];
   const input = String(source ?? "");
-  const tokens = input.match(/<!--[\\s\\S]*?-->|<![^>]*>|<\\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g) || [];
+  const tokens = input.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g) || [];
 
   for (const token of tokens) {
     if (token.startsWith("<!--") || /^<!/i.test(token)) continue;
 
-    if (/^<\\//.test(token)) {
-      const match = token.match(/^<\\/\\s*([a-zA-Z][\\w:-]*)/);
+    if (/^<\//.test(token)) {
+      const match = token.match(/^<\/\s*([a-zA-Z][\w:-]*)/);
       if (!match) continue;
       const name = match[1].toLowerCase();
 
@@ -105,7 +105,7 @@ export function parseHTML(source) {
     }
 
     if (/^<[a-z]/i.test(token)) {
-      const match = token.match(/^<([a-zA-Z][\\w:-]*)([\\s\\S]*?)\\/?\\s*>$/);
+      const match = token.match(/^<([a-zA-Z][\w:-]*)([\s\S]*?)\/?\s*>$/);
       if (!match) continue;
 
       const name = match[1].toLowerCase();
@@ -120,7 +120,7 @@ export function parseHTML(source) {
       };
       parent.children.push(node);
 
-      if (!VOID_TAGS.has(name) && !/\\/\\s*>$/.test(token)) stack.push(node);
+      if (!VOID_TAGS.has(name) && !/\/\s*>$/.test(token)) stack.push(node);
       continue;
     }
 
