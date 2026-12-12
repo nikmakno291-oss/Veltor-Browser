@@ -85,7 +85,7 @@ bool is_web_url(std::string_view value) {
 
     for (const char ch : value) {
         const auto byte = static_cast<unsigned char>(ch);
-        if (std::iscntrl(byte) || std::isspace(byte) || ch == '\\\\') return false;
+        if (std::iscntrl(byte) || std::isspace(byte) || ch == '\\') return false;
     }
 
     const auto offset = value.find("://") + 3;
