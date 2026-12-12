@@ -35,7 +35,7 @@ function renderTabs() {
 
     const title = document.createElement("span");
     title.className = "tab-title";
-    title.textContent = tab.title;
+    title.textContent = !tab.url && !tab.document ? t("newTab") : tab.title;
 
     const close = document.createElement("span");
     close.className = "tab-close";
@@ -214,7 +214,7 @@ $("home").addEventListener("click", () => {
   if (!tab) return;
   tab.requestId++;
   tab.url = "";
-  tab.title = "Новая вкладка";
+  tab.title = t("newTab");
   tab.document = null;
   tab.entries = [];
   tab.index = -1;

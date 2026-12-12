@@ -1,6 +1,7 @@
 const dictionaries = {
   ru: {
     browserTitle: "Veltor Browser", navigation: "Навигация", newTab: "Новая вкладка",
+    back: "Назад", forward: "Вперёд", reload: "Обновить", addressLabel: "Адрес сайта",
     addressPlaceholder: "Введите адрес или поисковый запрос", go: "Перейти",
     addBookmark: "Добавить закладку", history: "История", settings: "Настройки",
     home: "Главная", bookmarks: "Закладки", enginePreview: "Veltor Engine · Preview",
@@ -30,6 +31,7 @@ const dictionaries = {
   },
   en: {
     browserTitle: "Veltor Browser", navigation: "Navigation", newTab: "New tab",
+    back: "Back", forward: "Forward", reload: "Reload", addressLabel: "Website address",
     addressPlaceholder: "Enter an address or search", go: "Go",
     addBookmark: "Add bookmark", history: "History", settings: "Settings",
     home: "Home", bookmarks: "Bookmarks", enginePreview: "Veltor Engine · Preview",
@@ -84,6 +86,9 @@ export function applyTranslations() {
   });
   document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
     element.placeholder = t(element.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAria));
   });
   document.querySelectorAll("[data-i18n-title]").forEach((element) => {
     element.title = t(element.dataset.i18nTitle);
