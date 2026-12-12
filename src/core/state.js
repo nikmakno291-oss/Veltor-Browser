@@ -19,6 +19,12 @@ export class TabState {
     this.index = this.entries.length - 1;
   }
 
+  replaceCurrent(url) {
+    if (this.index < 0) return false;
+    this.entries[this.index] = url;
+    return true;
+  }
+
   go(offset) {
     const target = this.index + offset;
     if (target < 0 || target >= this.entries.length) return null;
