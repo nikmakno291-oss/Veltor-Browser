@@ -45,9 +45,23 @@ test("browser state keeps an active tab after closing another tab", () => {
   assert.equal(browser.tabs.length, 1);
 });
 
+test("closing a tab invalidates its pending navigation request", () => {
+  const browser = new BrowserState();
+  const tab = browser.newTab();
+  const requestId = tab.requestId;
+  browser.close(tab.id);
+  assert.equal(tab.requestId, requestId + 1);
+  assert.notEqual(browser.active, tab);
+});
+
 test("address normalization distinguishes URLs and search queries", () => {
   assert.equal(normalizeAddress("example.com"), "https://example.com");
   assert.equal(normalizeAddress("localhost:8000"), "http://localhost:8000");
+  assert.equal(normalizeAddress("https://example.com/path"), "https://example.com/path");
+  assert.equal(normalizeAddress("file:///C:/Windows/win.ini"), null);
+  assert.equal(normalizeAddress("javascript:alert(1)"), null);
+  assert.equal(normalizeAddress("ftp://example.com/file"), null);
+  assert.equal(normalizeAddress("https://user:pass@example.com"), null);
   assert.equal(
     normalizeAddress("hello world"),
     "https://www.google.com/search?q=hello%20world"
