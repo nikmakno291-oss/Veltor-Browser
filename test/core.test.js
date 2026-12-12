@@ -76,11 +76,11 @@ test("HTML parser recovers from omitted paragraph and list item end tags", () =>
 });
 
 test("HTML parser ignores duplicate attributes after the first value", () => {
-  const tree = parseHTML('<a href="https://safe.example" href="javascript:bad()">link</a>');
+  const tree = parseHTML("<a href=https://safe.example href=javascript:bad()>link</a>");
   assert.equal(tree.children[0].attributes.href, "https://safe.example");
 });
 
 test("HTML parser replaces invalid numeric code points", () => {
   const tree = parseHTML("<p>&#xD800; &#x110000;</p>");
-  assert.equal(tree.children[0].children[0].text, "\\ufffd \\ufffd");
+  assert.equal(tree.children[0].children[0].text, "\ufffd \ufffd");
 });
