@@ -48,16 +48,17 @@
             <button data-i18n="open">Открыть</button>
           </form>
           <div class="quick-heading"><span data-i18n="quickAccess">Быстрый доступ</span><span class="quick-hint" data-i18n="quickHint">Избранные сайты</span></div>
-          <div class="quick-grid">
-            <button data-url="https://www.google.com" aria-label="Google"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" alt="" loading="lazy"><span>Google</span></button>
-            <button data-url="https://www.youtube.com" aria-label="YouTube"><img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=64" alt="" loading="lazy"><span>YouTube</span></button>
-            <button data-url="https://www.wikipedia.org" aria-label="Wikipedia"><img src="https://www.google.com/s2/favicons?domain=wikipedia.org&sz=64" alt="" loading="lazy"><span>Wikipedia</span></button>
-            <button data-url="https://github.com" aria-label="GitHub"><img src="https://www.google.com/s2/favicons?domain=github.com&sz=64" alt="" loading="lazy"><span>GitHub</span></button>
-            <button data-url="https://developer.mozilla.org" aria-label="MDN"><img src="https://www.google.com/s2/favicons?domain=developer.mozilla.org&sz=64" alt="" loading="lazy"><span>MDN</span></button>
-            <button data-url="https://chatgpt.com" aria-label="ChatGPT"><img src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=64" alt="" loading="lazy"><span>ChatGPT</span></button>
-            <button data-url="https://yandex.ru" aria-label="Яндекс"><img src="https://www.google.com/s2/favicons?domain=yandex.ru&sz=64" alt="" loading="lazy"><span>Яндекс</span></button>
-            <button data-url="https://www.reddit.com" aria-label="Reddit"><img src="https://www.google.com/s2/favicons?domain=reddit.com&sz=64" alt="" loading="lazy"><span>Reddit</span></button>
-          </div>
+          <div class="quick-grid" id="quick-grid" aria-label="Быстрый доступ к сайтам"></div>
+          <form class="shortcut-form" id="shortcut-form" hidden>
+            <div class="shortcut-form-heading">Добавить сайт в быстрый доступ</div>
+            <input id="shortcut-title" maxlength="32" placeholder="Название сайта" aria-label="Название сайта" required>
+            <input id="shortcut-url" type="url" maxlength="2048" placeholder="https://example.com" aria-label="Адрес сайта" required>
+            <div class="shortcut-form-actions">
+              <button type="submit">Добавить</button>
+              <button type="button" class="shortcut-cancel" id="shortcut-cancel">Отмена</button>
+            </div>
+            <p class="shortcut-error" id="shortcut-error" role="status"></p>
+          </form>
           <p class="image-credit">Фон: <a href="https://www.freevector.com/gradient-aurora-with-mountain-background-77621" target="_blank" rel="noopener noreferrer">FreeVector · Aurora background</a></p>
           <p class="engine-note" data-i18n="engineNote">Демонстрационная оболочка и экспериментальный HTML/CSS-парсер.</p>
         </div>
