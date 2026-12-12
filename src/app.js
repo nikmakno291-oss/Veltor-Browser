@@ -269,7 +269,8 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
       ? response.contentType
       : response.headers.get("content-type") || "").toLowerCase();
 
-    if (!type.includes("text/html") && !type.includes("text/plain")) {
+    const mediaType = type.split(";")[0].trim();
+    if (mediaType !== "text/html" && mediaType !== "text/plain") {
       throw new Error(t("unsupportedType"));
     }
 
@@ -294,7 +295,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     applyStyles(tree, styles);
 
     tab.document = createElementFromTree(tree, finalUrl);
-    tab.title = tree.title || new URL(finalUrl).hostname;
+    tab.title = (tree.title || new URL(finalUrl).hostname).slice(0, 128);
 
     if (record) {
       storage.addHistory({
