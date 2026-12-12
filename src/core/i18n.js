@@ -62,7 +62,9 @@ const dictionaries = {
     memoryUsage: "Примерно {mb} МБ в {count} процессах Veltor (рабочий набор).",
     settingsSaved: "Настройки сохранены",
     runtimeApplyFailed: "Не удалось применить настройку в настольной оболочке.",
-    tabLimit: "Достигнут лимит вкладок для выбранного режима: {limit}."
+    tabLimit: "Достигнут лимит вкладок для выбранного режима: {limit}.",
+    keyboardShortcuts: "Клавиатурные сочетания",
+    keyboardShortcutsHelp: "Ctrl/⌘ + L — адресная строка · Ctrl/⌘ + T — новая вкладка · Ctrl/⌘ + W — закрыть вкладку · Ctrl/⌘ + R — обновить · Alt + ←/→ — назад/вперёд"
   },
   en: {
     browserTitle: "Veltor Browser", navigation: "Navigation", newTab: "New tab",
@@ -127,7 +129,9 @@ const dictionaries = {
     memoryUsage: "About {mb} MB across {count} Veltor processes (working set).",
     settingsSaved: "Settings saved",
     runtimeApplyFailed: "The desktop shell could not apply this setting.",
-    tabLimit: "The selected resource mode has reached its tab limit: {limit}."
+    tabLimit: "The selected resource mode has reached its tab limit: {limit}.",
+    keyboardShortcuts: "Keyboard shortcuts",
+    keyboardShortcutsHelp: "Ctrl/⌘ + L — address bar · Ctrl/⌘ + T — new tab · Ctrl/⌘ + W — close tab · Ctrl/⌘ + R — reload · Alt + ←/→ — back/forward"
   }
 };
 
