@@ -9,6 +9,8 @@ export class TabState {
     this.entries = [];
     this.index = -1;
     this.requestId = 0;
+    this.abortController = null;
+    this.runtimeRequestId = null;
     this.securityReport = null;
   }
 
