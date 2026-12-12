@@ -9,6 +9,7 @@ export class TabState {
     this.entries = [];
     this.index = -1;
     this.requestId = 0;
+    this.securityReport = null;
   }
 
   push(url) {
