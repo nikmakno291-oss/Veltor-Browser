@@ -1,5 +1,5 @@
 const MAX_TREE_DEPTH = 256;
-const MAX_TREE_NODES = 100000;
+const MAX_TREE_NODES = 20000;
 const MAX_TOKEN_COUNT = 250000;
 
 const VOID_TAGS = new Set([
