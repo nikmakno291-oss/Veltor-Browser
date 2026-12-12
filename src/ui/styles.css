@@ -146,3 +146,22 @@ html[data-theme="light"] .shortcut-form input{background:#fff;color:#172033;bord
 .memory-low .status,.memory-low .panel{box-shadow:none!important}
 .memory-low .welcome h1,.memory-low .welcome-subtitle{animation:none!important}
 .memory-low .quick-grid button{transition:none!important}
+
+
+/* PageGuard heuristic inspection banner */
+.security-report{margin:16px 0 20px;padding:14px 18px;border:1px solid #536b9a66;border-left:4px solid #78a5e8;border-radius:10px;background:#eef4ff;color:#23314a;font-size:12px;line-height:1.55}
+.security-report h2{margin:0 0 6px;font-size:14px}
+.security-report p{margin:4px 0}
+.security-report ul{margin:8px 0;padding-left:20px}
+.security-report li{margin:4px 0}
+.security-report small{display:block;margin-top:9px;color:#586983;font-size:10px;line-height:1.5}
+.security-warning{border-left-color:#d59a35;background:#fff8e9;color:#45351b}
+.security-danger{border-left-color:#d34a58;background:#fff0f1;color:#4d2026}
+.security-clear{border-left-color:#3eaa7c;background:#edf9f3;color:#1d4937}
+html[data-theme="light"] .security-report{background:#eef4ff;color:#23314a}
+html[data-theme="light"] .security-warning{background:#fff8e9;color:#45351b}
+html[data-theme="light"] .security-danger{background:#fff0f1;color:#4d2026}
+html[data-theme="light"] .security-clear{background:#edf9f3;color:#1d4937}
+html[data-theme="graphite"] .security-report{background:#242b35;color:#e5ebf3}
+html[data-theme="graphite"] .security-report small{color:#a0a9b7}
+.memory-low .security-report{box-shadow:none!important;backdrop-filter:none!important}
