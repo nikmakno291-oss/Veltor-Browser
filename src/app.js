@@ -177,7 +177,7 @@ async function readResponseTextLimited(response, maxBytes) {
   if (!response.body?.getReader) {
     const text = await response.text();
     if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw new Error("Страница слишком большая для текущего режима памяти.");
+      throw new Error(t("documentTooLarge"));
     }
     return text;
   }
@@ -192,7 +192,7 @@ async function readResponseTextLimited(response, maxBytes) {
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel("Document size limit exceeded").catch(() => {});
-        throw new Error("Страница слишком большая для текущего режима памяти.");
+        throw new Error(t("documentTooLarge"));
       }
       chunks.push(value);
     }
@@ -228,10 +228,14 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
 
   updateVisibleTab(tab, t("loadingUrl") + url);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+
   try {
     const response = await fetch(url, {
       redirect: "follow",
-      credentials: "omit"
+      credentials: "omit",
+      signal: controller.signal
     });
 
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -246,9 +250,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
       memoryMode === "performance" ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > maxDocumentBytes) {
-      throw new Error(memoryMode === "low"
-        ? "Страница слишком большая для режима экономии памяти (лимит 1 МБ)."
-        : "Страница превышает лимит обработки Veltor.");
+      throw new Error(t("documentTooLarge"));
     }
     const source = await readResponseTextLimited(response, maxDocumentBytes);
     if (requestId !== tab.requestId) return;
@@ -261,7 +263,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     const styles = parseCSS(extractInlineCSS(tree));
     applyStyles(tree, styles);
 
-    tab.document = createElementFromTree(tree);
+    tab.document = createElementFromTree(tree, finalUrl);
     tab.title = tree.title || new URL(finalUrl).hostname;
 
     if (record) {
@@ -285,8 +287,11 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     detail.textContent = error.message;
 
     const hint = document.createElement("p");
-    hint.textContent =
-      t("corsHint");
+    if (error.name === "AbortError") {
+      detail.textContent = t("loadTimeout");
+    }
+    hint.textContent = error.name === "TypeError" ? t("corsHint") : "";
+    hint.hidden = !hint.textContent;
 
     const external = document.createElement("button");
     external.type = "button";
@@ -301,10 +306,14 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
       }
     });
 
-    message.append(heading, detail, hint, external);
+    message.append(heading, detail);
+    if (!hint.hidden) message.append(hint);
+    message.append(external);
     tab.document = message;
     tab.title = t("pageUnavailable");
     updateVisibleTab(tab, t("loadError"));
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -446,9 +455,11 @@ function renderQuickLinks() {
     const icon = document.createElement("img");
     let domain = "";
     try { domain = new URL(url).hostname; } catch {}
-    icon.src = "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=64";
+    icon.src = new URL("/favicon.ico", url).href;
     icon.alt = "";
     icon.loading = "lazy";
+    icon.referrerPolicy = "no-referrer";
+    icon.addEventListener("error", () => { icon.hidden = true; }, { once: true });
     const label = document.createElement("span");
     label.textContent = title;
     open.append(icon, label);
