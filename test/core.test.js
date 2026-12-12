@@ -78,19 +78,20 @@ test("HTML parser extracts title and decodes common entities", () => {
 test("CSS parser applies allowed declarations and rejects URL values", () => {
   const tree = parseHTML('<div class="card">Hello</div>');
   const rules = parseCSS(
-    ".card { color: navy; background-image: url(https://invalid.example/x); padding: 8px; }"
+    ".card { color: navy; background: url(https://invalid.example/x); padding: 8px; }"
   );
   applyStyles(tree, rules);
   const card = tree.children[0];
   assert.equal(card.computedStyle.color, "navy");
   assert.equal(card.computedStyle.padding, "8px");
+  assert.equal(card.computedStyle.background, undefined);
   assert.equal(card.computedStyle["background-image"], undefined);
 });
 
 test("CSS parser caps rule count and rejects oversized or dangerous values", () => {
   const rules = parseCSS(
     Array.from({ length: 300 }, (_, index) => `.c${index} { color: red; }`).join("\n") +
-    ".bad { background: url(https://evil.example); color: " + "x".repeat(300) + "; }"
+    ".bad { background-color: u\\72l(https://evil.example); color: " + "x".repeat(300) + "; }"
   );
   assert.ok(rules.length <= 128);
   assert.ok(rules.every((rule) => rule.declarations.color !== undefined ||
