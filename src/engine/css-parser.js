@@ -66,7 +66,7 @@ export function parseCSS(source) {
       const value = part.slice(separator + 1).trim();
       if (!SAFE_PROPERTIES.has(property) || !value ||
           value.length > MAX_VALUE_LENGTH ||
-          /[<>]|url\s*\(|expression\s*\(|@import|behavior\s*:|-moz-binding/i.test(value)) {
+          /[<>\\]|url\s*\(|expression\s*\(|@import|behavior\s*:|-moz-binding|image-set\s*\(/i.test(value)) {
         continue;
       }
       declarations[property] = value;
