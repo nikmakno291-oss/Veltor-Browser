@@ -19,6 +19,7 @@ let runtimeSettings = { ...DEFAULT_RUNTIME_SETTINGS };
 let settingsPath = "";
 let mainWindow = null;
 const activePageRequests = new Map();
+const MAX_ACTIVE_PAGE_REQUESTS = 12;
 
 function isWebUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
@@ -146,6 +147,9 @@ ipcMain.handle("veltor:page:fetch", async (event, options = {}) => {
   }
   if (activePageRequests.has(options.requestId)) {
     throw new Error("A page request with this identifier is already active.");
+  }
+  if (activePageRequests.size >= MAX_ACTIVE_PAGE_REQUESTS) {
+    throw new Error("Too many page requests are already active. Close or finish another tab.");
   }
 
   const controller = new AbortController();
