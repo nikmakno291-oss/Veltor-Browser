@@ -51,7 +51,7 @@ export function scanPageSource(source, pageUrl) {
 
   const forms = sample.matchAll(/<form\b([^>]*)>([\s\S]{0,12000}?)<\/form\s*>/gi);
   for (const form of forms) {
-    if (!/<input\b[^>]*\btype\s*=\s*(?:"password"|'password'|password)\b/i.test(form[2])) {
+    if (!/<input\b[^>]*\btype\s*=\s*(?:"password"|'password'|password(?=[\s/>]))/i.test(form[2])) {
       continue;
     }
     const action = readAttribute(form[1], "action");
