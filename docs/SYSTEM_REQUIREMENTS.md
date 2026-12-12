@@ -10,7 +10,7 @@ This document describes the current Windows desktop packaging target. It is a pr
 - **Development:** Node.js 24 or newer, npm, and an internet connection for dependency installation.
 - **Storage:** keep at least 1 GB free for installation, updates and browser cache. Actual installer size is checked by CI and must remain below the project's 800 MB ceiling.
 
-## Practical hardware guidance
+## Low-memory mode\n\nThe desktop application is built on Electron/Chromium, so the operating system and Chromium runtime have a substantial fixed memory cost. The low-memory profile reduces Veltor-side work: one tab, a 1 MiB page-response limit, disabled decorative animations and reduced visual compositing. This is a best-effort profile, not a guarantee that the entire computer can run Windows plus Veltor with only 800 MB of physical RAM. An 800 MB total-RAM PC is below the practical requirements of 64-bit Windows 10/11. If 800 MB is free for the application after Windows has started, the profile may help, but real use must be measured on the target PC.\n\n## Practical hardware guidance
 
 - **4 GB RAM:** may start, but multitasking and multiple tabs can be constrained.
 - **8 GB RAM or more:** recommended for normal desktop use.
