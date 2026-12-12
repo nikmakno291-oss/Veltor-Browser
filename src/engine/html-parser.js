@@ -2,6 +2,68 @@ const MAX_TREE_DEPTH = 256;
 const MAX_TREE_NODES = 20000;
 const MAX_TOKEN_COUNT = 250000;
 
+function findTagEnd(input, start) {
+  let quote = "";
+  for (let index = start; index < input.length; index += 1) {
+    const character = input[index];
+    if (quote) {
+      if (character === quote) quote = "";
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === ">") {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function* tokenizeHTML(input) {
+  let cursor = 0;
+  while (cursor < input.length) {
+    if (input[cursor] !== "<") {
+      const next = input.indexOf("<", cursor);
+      const end = next < 0 ? input.length : next;
+      yield input.slice(cursor, end);
+      cursor = end;
+      continue;
+    }
+
+    if (input.startsWith("<!--", cursor)) {
+      const end = input.indexOf("-->", cursor + 4);
+      const stop = end < 0 ? input.length : end + 3;
+      yield input.slice(cursor, stop);
+      cursor = stop;
+      continue;
+    }
+
+    if (input.startsWith("<!", cursor) || input.startsWith("<?", cursor)) {
+      const end = findTagEnd(input, cursor + 2);
+      if (end < 0) {
+        yield input.slice(cursor);
+        return;
+      }
+      yield input.slice(cursor, end + 1);
+      cursor = end + 1;
+      continue;
+    }
+
+    const next = input[cursor + 1] || "";
+    if (next !== "/" && !/[a-z]/i.test(next)) {
+      yield "<";
+      cursor += 1;
+      continue;
+    }
+
+    const end = findTagEnd(input, cursor + 1);
+    if (end < 0) {
+      yield input.slice(cursor);
+      return;
+    }
+    yield input.slice(cursor, end + 1);
+    cursor = end + 1;
+  }
+}
+
 const VOID_TAGS = new Set([
   "area", "base", "br", "col", "embed", "hr", "img", "input",
   "link", "meta", "param", "source", "track", "wbr"
@@ -91,14 +153,12 @@ export function parseHTML(source) {
   const stack = [root];
   let nodeCount = 1;
   const input = String(source ?? "");
-  const tokenPattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g;
   let tokenCount = 0;
 
-  for (const tokenMatch of input.matchAll(tokenPattern)) {
+  for (const token of tokenizeHTML(input)) {
     if (++tokenCount > MAX_TOKEN_COUNT) {
       throw new Error("HTML document contains too many tokens to process safely.");
     }
-    const token = tokenMatch[0];
     if (token.startsWith("<!--") || /^<!/i.test(token)) continue;
 
     if (/^<\//.test(token)) {
