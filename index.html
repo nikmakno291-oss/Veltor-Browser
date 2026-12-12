@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Veltor Browser</title>
+  <link rel="stylesheet" href="src/ui/styles.css">
+</head>
+<body>
+  <div class="browser" id="browser">
+    <header class="topbar">
+      <div class="window-controls"><i></i><i></i><i></i></div>
+      <div class="brand"><span class="brand-mark">V</span><span>VELTOR</span></div>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <button class="icon-button new-tab" id="new-tab" title="Новая вкладка">+</button>
+    </header>
+    <nav class="toolbar" aria-label="Навигация">
+      <button class="icon-button" id="back" title="Назад">←</button>
+      <button class="icon-button" id="forward" title="Вперёд">→</button>
+      <button class="icon-button" id="reload" title="Обновить">↻</button>
+      <button class="icon-button home" id="home" title="Домой">⌂</button>
+      <form class="address-form" id="address-form">
+        <span class="lock" id="security-indicator">◇</span>
+        <input id="address" autocomplete="off" spellcheck="false" aria-label="Адрес сайта" placeholder="Введите адрес или поисковый запрос">
+        <button type="submit" class="go-button">Перейти</button>
+      </form>
+      <button class="icon-button" id="bookmark" title="Добавить закладку">☆</button>
+      <button class="icon-button" id="history" title="История">◷</button>
+      <button class="icon-button" id="settings" title="Настройки">⚙</button>
+    </nav>
+    <main class="workspace">
+      <aside class="sidebar">
+        <button class="side-link active" data-panel="home">⌂ <span>Главная</span></button>
+        <button class="side-link" data-panel="bookmarks">☆ <span>Закладки</span></button>
+        <button class="side-link" data-panel="history">◷ <span>История</span></button>
+        <div class="sidebar-bottom"><span class="engine-dot"></span><span>Veltor Engine · Preview</span></div>
+      </aside>
+      <section class="page-area">
+        <div id="welcome" class="welcome">
+          <div class="welcome-logo">V</div>
+          <p class="eyebrow">INDEPENDENT BROWSER PROJECT</p>
+          <h1>Добро пожаловать в <span>Veltor</span></h1>
+          <p class="welcome-subtitle">Своя архитектура. Свой путь. Свой браузер.</p>
+          <form id="welcome-search" class="welcome-search">
+            <span>⌕</span><input id="welcome-input" placeholder="Поиск или адрес сайта" autocomplete="off">
+            <button>Открыть</button>
+          </form>
+          <div class="quick-grid">
+            <button data-url="https://example.com"><b>EX</b><span>Example</span></button>
+            <button data-url="https://developer.mozilla.org"><b>MDN</b><span>MDN Web Docs</span></button>
+            <button data-url="https://github.com"><b>GH</b><span>GitHub</span></button>
+          </div>
+          <p class="engine-note">Демонстрационная оболочка и экспериментальный HTML/CSS-парсер.</p>
+        </div>
+        <div id="rendered-page" class="rendered-page" hidden></div>
+        <div id="status" class="status" aria-live="polite">Готов к работе</div>
+      </section>
+    </main>
+    <section class="panel" id="panel" hidden></section>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
