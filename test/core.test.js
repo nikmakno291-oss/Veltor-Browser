@@ -26,6 +26,14 @@ test("duplicate consecutive navigation does not duplicate history", () => {
   assert.equal(tab.entries.length, 1);
 });
 
+test("redirect replaces the current history entry instead of adding a duplicate", () => {
+  const tab = new TabState();
+  tab.push("http://start.example");
+  assert.equal(tab.replaceCurrent("https://final.example/path"), true);
+  assert.deepEqual(tab.entries, ["https://final.example/path"]);
+  assert.equal(tab.go(-1), null);
+});
+
 test("browser state keeps an active tab after closing another tab", () => {
   const browser = new BrowserState();
   const first = browser.newTab();
@@ -83,4 +91,14 @@ test("HTML parser ignores duplicate attributes after the first value", () => {
 test("HTML parser replaces invalid numeric code points", () => {
   const tree = parseHTML("<p>&#xD800; &#x110000;</p>");
   assert.equal(tree.children[0].children[0].text, "\ufffd \ufffd");
+});
+
+test("HTML parser rejects excessive nesting before recursive processing can overflow", () => {
+  const deeplyNested = "<div>".repeat(300) + "content" + "</div>".repeat(300);
+  assert.throws(() => parseHTML(deeplyNested), /nesting is too deep/);
+});
+
+test("HTML parser rejects documents with too many generated nodes", () => {
+  const manyNodes = "<i></i>".repeat(100001);
+  assert.throws(() => parseHTML(manyNodes), /too many nodes/);
 });
