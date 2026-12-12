@@ -808,6 +808,9 @@ function renderProtectionContent() {
   const scanStatus = document.createElement("p");
   scanStatus.className = "settings-status";
   scanStatus.textContent = scanButton.disabled ? t("desktopOnly") : "";
+  const scanOutput = document.createElement("pre");
+  scanOutput.className = "settings-status";
+  scanOutput.hidden = true;
   scanButton.addEventListener("click", async () => {
     scanButton.disabled = true;
     scanStatus.textContent = t("defenderScanStarting");
@@ -816,7 +819,12 @@ function renderProtectionContent() {
       if (result.cancelled) {
         scanStatus.textContent = t("defenderScanCancelled");
       } else {
-        scanStatus.textContent = t("defenderScanCompleted").replace("{file}", result.fileName);
+        const statusKey = result.status === "review"
+          ? "defenderScanReview"
+          : "defenderScanCompleted";
+        scanStatus.textContent = t(statusKey).replace("{file}", result.fileName);
+        scanOutput.textContent = result.output || "";
+        scanOutput.hidden = !result.output;
       }
     } catch (error) {
       scanStatus.textContent = t("defenderScanError") + " " + error.message;
@@ -824,7 +832,7 @@ function renderProtectionContent() {
       scanButton.disabled = false;
     }
   });
-  section.append(title, description, scanButton, scanStatus);
+  section.append(title, description, scanButton, scanStatus, scanOutput);
   panel.append(section);
 }
 
