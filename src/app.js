@@ -4,6 +4,7 @@ import { parseCSS, applyStyles } from "./engine/css-parser.js";
 import { BrowserState } from "./core/state.js";
 import { normalizeAddress } from "./core/url.js";
 import { Storage } from "./core/storage.js";
+import { t, getLanguage, setLanguage, applyTranslations } from "./core/i18n.js";
 
 const state = new BrowserState();
 const storage = new Storage();
@@ -40,7 +41,7 @@ function renderTabs() {
     close.className = "tab-close";
     close.textContent = "×";
     close.setAttribute("role", "button");
-    close.setAttribute("aria-label", "Закрыть вкладку");
+    close.setAttribute("aria-label", t("closeTab"));
 
     close.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -87,7 +88,7 @@ function updateVisibleTab(tab, message) {
 async function navigate(raw, { record = true, history = "push" } = {}) {
   const url = normalizeAddress(raw);
   if (!url) {
-    setStatus("Введите адрес сайта или поисковый запрос");
+    setStatus(t("enterAddress"));
     return;
   }
 
@@ -97,10 +98,10 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   const requestId = ++tab.requestId;
   tab.url = url;
   if (history === "push") tab.push(url);
-  tab.title = "Загрузка…";
+  tab.title = t("loading");
   tab.document = null;
 
-  updateVisibleTab(tab, "Загрузка: " + url);
+  updateVisibleTab(tab, t("loadingUrl") + url);
 
   try {
     const response = await fetch(url, {
@@ -112,7 +113,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
 
     const type = response.headers.get("content-type") || "";
     if (!type.includes("text/html") && !type.includes("text/plain")) {
-      throw new Error("Этот тип содержимого пока не поддерживается");
+      throw new Error(t("unsupportedType"));
     }
 
     const source = await response.text();
@@ -133,25 +134,25 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
       });
     }
 
-    updateVisibleTab(tab, "Документ обработан экспериментальным движком Veltor");
+    updateVisibleTab(tab, t("pageProcessed"));
   } catch (error) {
     if (requestId !== tab.requestId) return;
 
     const message = document.createElement("section");
     const heading = document.createElement("h2");
-    heading.textContent = "Страница недоступна";
+    heading.textContent = t("pageUnavailable");
 
     const detail = document.createElement("p");
     detail.textContent = error.message;
 
     const hint = document.createElement("p");
     hint.textContent =
-      "В этой версии сетевые запросы выполняются через Fetch API и могут блокироваться политикой CORS сайта.";
+      t("corsHint");
 
     message.append(heading, detail, hint);
     tab.document = message;
-    tab.title = "Не удалось открыть";
-    updateVisibleTab(tab, "Ошибка загрузки");
+    tab.title = t("pageUnavailable");
+    updateVisibleTab(tab, t("loadError"));
   }
 }
 
@@ -219,14 +220,14 @@ $("home").addEventListener("click", () => {
   tab.index = -1;
   showActive();
   renderTabs();
-  setStatus("Новая вкладка");
+  setStatus(t("newTabStatus"));
 });
 
 $("bookmark").addEventListener("click", () => {
   const tab = activeTab();
   if (!tab?.url) return;
   storage.addBookmark({ url: tab.url, title: tab.title });
-  setStatus("Добавлено в закладки");
+  setStatus(t("addedBookmark"));
 });
 
 $("history").addEventListener("click", () => openPanel("history"));
@@ -257,13 +258,13 @@ function createPanelItem(item, kind) {
   if (kind === "bookmarks") {
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Удалить";
+    remove.textContent = t("delete");
     remove.setAttribute("aria-label", "Удалить закладку");
     remove.addEventListener("click", (event) => {
       event.stopPropagation();
       storage.removeBookmark(item.url);
       openPanel("bookmarks");
-      setStatus("Закладка удалена");
+      setStatus(t("bookmarkRemoved"));
     });
     row.append(remove);
   }
@@ -280,14 +281,14 @@ function openPanel(kind) {
 
   const heading = document.createElement("h2");
   heading.textContent =
-    kind === "settings" ? "Настройки Veltor" :
-    kind === "bookmarks" ? "Закладки" : "История";
+    kind === "settings" ? t("settingsTitle") :
+    kind === "bookmarks" ? t("bookmarks") : t("history");
 
   const close = document.createElement("button");
   close.type = "button";
   close.className = "panel-close";
   close.textContent = "×";
-  close.setAttribute("aria-label", "Закрыть панель");
+  close.setAttribute("aria-label", t("closePanel"));
   close.addEventListener("click", () => { panel.hidden = true; });
 
   header.append(heading, close);
@@ -295,17 +296,38 @@ function openPanel(kind) {
 
   if (kind === "settings") {
     [
-      "Версия: 0.1.0 Preview",
-      "Движок: Veltor Experimental",
-      "JavaScript сайтов: пока не поддерживается",
-      "Сеть: Fetch API, ограничения CORS",
-      "Приватность: запросы без credentials"
+      t("version"),
+      t("engine"),
+      t("scripts"),
+      t("network"),
+      t("privacy")
     ].forEach((value) => {
       const row = document.createElement("div");
       row.className = "panel-item";
       row.textContent = value;
       panel.append(row);
     });
+
+    const languageLabel = document.createElement("div");
+    languageLabel.className = "panel-item language-label";
+    languageLabel.textContent = t("chooseLanguage");
+    panel.append(languageLabel);
+
+    const languageChoices = document.createElement("div");
+    languageChoices.className = "settings-language-options";
+    [["ru", "Русский"], ["en", "English"]].forEach(([code, label]) => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = label;
+      choice.className = "settings-language-button" + (getLanguage() === code ? " selected" : "");
+      choice.addEventListener("click", () => {
+        setLanguage(code);
+        openPanel("settings");
+        setStatus(t("languageChanged"));
+      });
+      languageChoices.append(choice);
+    });
+    panel.append(languageChoices);
     return;
   }
 
@@ -315,7 +337,7 @@ function openPanel(kind) {
   if (!items.length) {
     const empty = document.createElement("p");
     empty.className = "panel-item";
-    empty.textContent = "Пока здесь пусто";
+    empty.textContent = t("empty");
     panel.append(empty);
     return;
   }
@@ -328,11 +350,11 @@ function openPanel(kind) {
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "panel-action";
-    clear.textContent = "Очистить историю";
+    clear.textContent = t("clearHistory");
     clear.addEventListener("click", () => {
       storage.clearHistory();
       openPanel("history");
-      setStatus("История очищена");
+      setStatus(t("historyCleared"));
     });
     panel.append(clear);
   }
@@ -369,3 +391,28 @@ document.addEventListener("keydown", (event) => {
 state.newTab();
 renderTabs();
 showActive();
+applyTranslations();
+
+const languageSetup = $("language-setup");
+let pendingLanguage = getLanguage() || "ru";
+if (!getLanguage()) languageSetup.hidden = false;
+
+document.querySelectorAll("[data-language-choice]").forEach((button) => {
+  button.addEventListener("click", () => {
+    pendingLanguage = button.dataset.languageChoice;
+    document.querySelectorAll("[data-language-choice]").forEach((item) => {
+      item.classList.toggle("selected", item === button);
+    });
+  });
+});
+
+$("language-continue").addEventListener("click", () => {
+  setLanguage(pendingLanguage);
+  languageSetup.hidden = true;
+  setStatus(t("ready"));
+});
+
+if (getLanguage()) setLanguage(getLanguage());
+else {
+  document.querySelector('[data-language-choice="ru"]')?.classList.add("selected");
+}
