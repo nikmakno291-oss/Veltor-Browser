@@ -64,3 +64,23 @@ test("CSS parser applies allowed declarations and rejects URL values", () => {
   assert.equal(card.computedStyle.padding, "8px");
   assert.equal(card.computedStyle["background-image"], undefined);
 });
+
+test("HTML parser recovers from omitted paragraph and list item end tags", () => {
+  const tree = parseHTML("<ul><li>one<li>two</ul><p>first<p>second");
+  const list = tree.children[0];
+  assert.equal(list.children.length, 2);
+  assert.equal(list.children[0].children[0].text, "one");
+  assert.equal(list.children[1].children[0].text, "two");
+  assert.equal(tree.children[1].tagName, "p");
+  assert.equal(tree.children[2].tagName, "p");
+});
+
+test("HTML parser ignores duplicate attributes after the first value", () => {
+  const tree = parseHTML('<a href="https://safe.example" href="javascript:bad()">link</a>');
+  assert.equal(tree.children[0].attributes.href, "https://safe.example");
+});
+
+test("HTML parser replaces invalid numeric code points", () => {
+  const tree = parseHTML("<p>&#xD800; &#x110000;</p>");
+  assert.equal(tree.children[0].children[0].text, "\\ufffd \\ufffd");
+});
