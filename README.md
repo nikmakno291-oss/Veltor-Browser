@@ -67,3 +67,8 @@ npm test
 - desktop/main.cjs — настольная оболочка;
 - test/ — тесты;
 - .github/workflows/ — CI.
+
+
+## Interface languages
+
+On the first launch, Veltor asks the user to choose Russian or English. The choice is saved locally and can be changed later in Settings. The language system is modular, so additional translations can be added without rewriting browser navigation.

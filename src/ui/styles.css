@@ -8,3 +8,18 @@
 .panel-close:hover,.panel-action:hover{background:#263653;color:white}
 .panel-item-open{float:none!important;display:block;width:100%;padding:0;text-align:left;overflow-wrap:anywhere;color:#c4d2ec!important}
 .panel-action{margin-top:12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#202d45;color:#dce6ff;cursor:pointer}
+
+.language-setup{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#070c18dd;backdrop-filter:blur(12px)}
+.language-setup[hidden]{display:none}
+.language-card{width:min(440px,100%);padding:34px;border:1px solid #354765;border-radius:20px;background:#142039;box-shadow:0 24px 90px #0009;text-align:center}
+.language-card .welcome-logo{margin:0 auto 20px}
+.language-card h2{margin:10px 0;font-size:25px}
+.language-card>p:not(.eyebrow){color:var(--muted);font-size:13px;line-height:1.6}
+.language-options,.settings-language-options{display:flex;gap:10px;margin:22px 0}
+.language-options button,.settings-language-button{flex:1;padding:12px;border:1px solid #3a4d70;border-radius:10px;background:#1b2a45;color:var(--text);font-weight:600;cursor:pointer}
+.language-options button:hover,.language-options button.selected,.settings-language-button:hover,.settings-language-button.selected{border-color:var(--accent);background:#293d63}
+.language-continue{width:100%;padding:12px;border:0;border-radius:10px;background:#829cff;color:#10182b;font-weight:800;cursor:pointer}
+.language-label{border-bottom:0;padding-bottom:0}
+.settings-language-options{margin:10px 0 2px}
+.settings-language-button{padding:9px}
+@media(max-width:480px){.language-card{padding:25px 20px}}
