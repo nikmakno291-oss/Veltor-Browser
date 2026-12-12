@@ -1,0 +1,12 @@
+{
+  "name": "veltor-browser",
+  "version": "0.1.0-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

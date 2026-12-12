@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { BrowserState, TabState } from "../src/core/state.js";
+import { normalizeAddress } from "../src/core/url.js";
+import { parseHTML } from "../src/engine/html-parser.js";
+import { applyStyles, parseCSS } from "../src/engine/css-parser.js";
+
+test("tab history supports back, forward and branch replacement", () => {
+  const tab = new TabState();
+  tab.push("https://one.example");
+  tab.push("https://two.example");
+  assert.equal(tab.go(-1), "https://one.example");
+  assert.equal(tab.go(1), "https://two.example");
+  tab.go(-1);
+  tab.push("https://three.example");
+  assert.equal(tab.go(1), null);
+  assert.equal(tab.entries.length, 2);
+  assert.equal(tab.entries[1], "https://three.example");
+});
+
+test("duplicate consecutive navigation does not duplicate history", () => {
+  const tab = new TabState();
+  tab.push("https://one.example");
+  tab.push("https://one.example");
+  assert.equal(tab.entries.length, 1);
+});
+
+test("browser state keeps an active tab after closing another tab", () => {
+  const browser = new BrowserState();
+  const first = browser.newTab();
+  const second = browser.newTab();
+  browser.close(second.id);
+  assert.equal(browser.active.id, first.id);
+  browser.close(first.id);
+  assert.ok(browser.active);
+  assert.equal(browser.tabs.length, 1);
+});
+
+test("address normalization distinguishes URLs and search queries", () => {
+  assert.equal(normalizeAddress("example.com"), "https://example.com");
+  assert.equal(normalizeAddress("localhost:8000"), "http://localhost:8000");
+  assert.equal(
+    normalizeAddress("hello world"),
+    "https://www.google.com/search?q=hello%20world"
+  );
+  assert.equal(normalizeAddress("   "), null);
+});
+
+test("HTML parser extracts title and decodes common entities", () => {
+  const tree = parseHTML("<title>Veltor &amp; Browser</title><p>2 &lt; 3</p>");
+  assert.equal(tree.title, "Veltor & Browser");
+  assert.equal(tree.children[1].children[0].text, "2 < 3");
+});
+
+test("CSS parser applies allowed declarations and rejects URL values", () => {
+  const tree = parseHTML('<div class="card">Hello</div>');
+  const rules = parseCSS(
+    ".card { color: navy; background-image: url(https://invalid.example/x); padding: 8px; }"
+  );
+  applyStyles(tree, rules);
+  const card = tree.children[0];
+  assert.equal(card.computedStyle.color, "navy");
+  assert.equal(card.computedStyle.padding, "8px");
+  assert.equal(card.computedStyle["background-image"], undefined);
+});
