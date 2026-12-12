@@ -273,7 +273,10 @@ document.querySelectorAll("[data-url]").forEach((button) => {
 });
 
 document.querySelectorAll("[data-panel]").forEach((button) => {
-  button.addEventListener("click", () => openPanel(button.dataset.panel));
+  button.addEventListener("click", () => {
+    if (button.dataset.panel === "home") $("home").click();
+    else openPanel(button.dataset.panel);
+  });
 });
 
 function createPanelItem(item, kind) {
@@ -502,6 +505,89 @@ function renderSettingsContent() {
   panel.append(languageChoices);
 }
 
+function renderToolsContent() {
+  const english = document.documentElement.lang === "en";
+  const section = document.createElement("section");
+  section.className = "tool-card";
+  const calcTitle = document.createElement("h3");
+  calcTitle.textContent = english ? "Quick calculator" : "Быстрый калькулятор";
+  section.append(calcTitle);
+
+  const first = document.createElement("input");
+  first.type = "number";
+  first.step = "any";
+  first.placeholder = english ? "First number" : "Первое число";
+  first.className = "tool-input";
+  first.setAttribute("aria-label", first.placeholder);
+
+  const operator = document.createElement("select");
+  operator.className = "tool-input tool-operator";
+  [["+", "+"], ["-", "−"], ["*", "×"], ["/", "÷"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    operator.append(option);
+  });
+
+  const second = document.createElement("input");
+  second.type = "number";
+  second.step = "any";
+  second.placeholder = english ? "Second number" : "Второе число";
+  second.className = "tool-input";
+  second.setAttribute("aria-label", second.placeholder);
+
+  const calculate = document.createElement("button");
+  calculate.type = "button";
+  calculate.className = "panel-action";
+  calculate.textContent = english ? "Calculate" : "Посчитать";
+
+  const result = document.createElement("output");
+  result.className = "tool-result";
+  result.textContent = english ? "Result will appear here" : "Здесь появится результат";
+  calculate.addEventListener("click", () => {
+    const a = Number(first.value);
+    const b = Number(second.value);
+    if (!first.value.trim() || !second.value.trim() || !Number.isFinite(a) || !Number.isFinite(b)) {
+      result.textContent = english ? "Enter two valid numbers." : "Введите два корректных числа.";
+      return;
+    }
+    if (operator.value === "/" && b === 0) {
+      result.textContent = english ? "Division by zero is undefined." : "На ноль делить нельзя.";
+      return;
+    }
+    const value = operator.value === "+" ? a + b :
+      operator.value === "-" ? a - b :
+      operator.value === "*" ? a * b : a / b;
+    result.textContent = "= " + String(Number(value.toPrecision(12)));
+  });
+  section.append(first, operator, second, calculate, result);
+  panel.append(section);
+
+  const notes = document.createElement("section");
+  notes.className = "tool-card";
+  const notesTitle = document.createElement("h3");
+  notesTitle.textContent = english ? "Quick notes" : "Быстрые заметки";
+  const area = document.createElement("textarea");
+  area.className = "tool-notes";
+  area.rows = 5;
+  area.placeholder = english ? "Write something to remember…" : "Запишите то, что нужно запомнить…";
+  try { area.value = localStorage.getItem("veltor.quickNotes") || ""; } catch {}
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "panel-action";
+  save.textContent = english ? "Save note" : "Сохранить заметку";
+  save.addEventListener("click", () => {
+    try {
+      localStorage.setItem("veltor.quickNotes", area.value);
+      setStatus(english ? "Note saved on this device." : "Заметка сохранена на этом устройстве.");
+    } catch {
+      setStatus(english ? "Could not save the note." : "Не удалось сохранить заметку.");
+    }
+  });
+  notes.append(notesTitle, area, save);
+  panel.append(notes);
+}
+
 function openPanel(kind) {
   panel.hidden = false;
   panel.replaceChildren();
@@ -512,6 +598,7 @@ function openPanel(kind) {
   const heading = document.createElement("h2");
   heading.textContent =
     kind === "settings" ? t("settingsTitle") :
+    kind === "tools" ? t("tools") :
     kind === "bookmarks" ? t("bookmarks") : t("history");
 
   const close = document.createElement("button");
@@ -526,6 +613,10 @@ function openPanel(kind) {
 
   if (kind === "settings") {
     renderSettingsContent();
+    return;
+  }
+  if (kind === "tools") {
+    renderToolsContent();
     return;
   }
 
