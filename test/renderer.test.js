@@ -43,6 +43,14 @@ test("renderer resolves relative links and drops unsafe protocols and event attr
         tagName: "a",
         attributes: { href: "javascript:alert(1)" },
         children: [{ tagName: "#text", text: "Unsafe" }]
+      }, {
+        tagName: "a",
+        attributes: { href: "https://user:secret@example.net/private" },
+        children: [{ tagName: "#text", text: "Credentials" }]
+      }, {
+        tagName: "a",
+        attributes: { href: "https://example.net/" + "x".repeat(3000) },
+        children: [{ tagName: "#text", text: "Too long" }]
       }]
     }, "https://example.com/path/page.html");
 
@@ -53,6 +61,8 @@ test("renderer resolves relative links and drops unsafe protocols and event attr
     assert.equal(safeLink.target, "_blank");
     assert.equal(safeLink.rel, "noopener noreferrer");
     assert.equal(fragment.children[1].attributes.href, undefined);
+    assert.equal(fragment.children[2].attributes.href, undefined);
+    assert.equal(fragment.children[3].attributes.href, undefined);
   } finally {
     globalThis.document = previous;
   }
