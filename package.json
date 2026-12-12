@@ -1,10 +1,47 @@
 {
   "name": "veltor-browser",
-  "version": "0.1.0-preview",
+  "version": "0.2.0-preview",
   "private": true,
   "type": "module",
+  "main": "desktop/main.cjs",
   "scripts": {
-    "test": "node --test"
+    "start": "python -m http.server 8000",
+    "test": "node --test",
+    "desktop": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.3.0"
+  },
+  "build": {
+    "appId": "com.veltor.browser",
+    "productName": "Veltor Browser",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "src/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "engines": {
     "node": ">=22"
