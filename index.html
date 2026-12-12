@@ -34,6 +34,7 @@
         <button class="side-link active" data-panel="home">⌂ <span data-i18n="home">Главная</span></button>
         <button class="side-link" data-panel="bookmarks">☆ <span data-i18n="bookmarks">Закладки</span></button>
         <button class="side-link" data-panel="history">◷ <span data-i18n="history">История</span></button>
+        <button class="side-link" data-panel="tools">✦ <span data-i18n="tools">Инструменты</span></button>
         <div class="sidebar-bottom"><span class="engine-dot"></span><span data-i18n="enginePreview">Veltor Engine · Preview</span></div>
       </aside>
       <section class="page-area">
@@ -46,11 +47,18 @@
             <span>⌕</span><input id="welcome-input" data-i18n-placeholder="searchPlaceholder" placeholder="Поиск или адрес сайта" autocomplete="off">
             <button data-i18n="open">Открыть</button>
           </form>
+          <div class="quick-heading"><span data-i18n="quickAccess">Быстрый доступ</span><span class="quick-hint" data-i18n="quickHint">Избранные сайты</span></div>
           <div class="quick-grid">
-            <button data-url="https://example.com"><b>EX</b><span data-i18n="example">Example</span></button>
-            <button data-url="https://developer.mozilla.org"><b>MDN</b><span data-i18n="mdn">MDN Web Docs</span></button>
-            <button data-url="https://github.com"><b>GH</b><span data-i18n="github">GitHub</span></button>
+            <button data-url="https://www.google.com" aria-label="Google"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" alt="" loading="lazy"><span>Google</span></button>
+            <button data-url="https://www.youtube.com" aria-label="YouTube"><img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=64" alt="" loading="lazy"><span>YouTube</span></button>
+            <button data-url="https://www.wikipedia.org" aria-label="Wikipedia"><img src="https://www.google.com/s2/favicons?domain=wikipedia.org&sz=64" alt="" loading="lazy"><span>Wikipedia</span></button>
+            <button data-url="https://github.com" aria-label="GitHub"><img src="https://www.google.com/s2/favicons?domain=github.com&sz=64" alt="" loading="lazy"><span>GitHub</span></button>
+            <button data-url="https://developer.mozilla.org" aria-label="MDN"><img src="https://www.google.com/s2/favicons?domain=developer.mozilla.org&sz=64" alt="" loading="lazy"><span>MDN</span></button>
+            <button data-url="https://chatgpt.com" aria-label="ChatGPT"><img src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=64" alt="" loading="lazy"><span>ChatGPT</span></button>
+            <button data-url="https://yandex.ru" aria-label="Яндекс"><img src="https://www.google.com/s2/favicons?domain=yandex.ru&sz=64" alt="" loading="lazy"><span>Яндекс</span></button>
+            <button data-url="https://www.reddit.com" aria-label="Reddit"><img src="https://www.google.com/s2/favicons?domain=reddit.com&sz=64" alt="" loading="lazy"><span>Reddit</span></button>
           </div>
+          <p class="image-credit">Фон: <a href="https://www.freevector.com/gradient-aurora-with-mountain-background-77621" target="_blank" rel="noopener noreferrer">FreeVector · Aurora background</a></p>
           <p class="engine-note" data-i18n="engineNote">Демонстрационная оболочка и экспериментальный HTML/CSS-парсер.</p>
         </div>
         <div id="rendered-page" class="rendered-page" hidden></div>
