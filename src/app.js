@@ -39,7 +39,7 @@ function showActive(){
 async function navigate(raw,{record=true}={}){
   const url=normalizeAddress(raw);
   if(!url){setStatus("Введите адрес сайта или поисковый запрос");return}
-  const tab=activeTab();tab.url=url;tab.title="Загрузка…";tab.document=null;
+  const tab=activeTab();tab.url=url;tab.push(url);tab.title="Загрузка…";tab.document=null;
   address.value=url;renderTabs();showActive();setStatus("Загрузка: "+url);
   try{
     const response=await fetch(url,{redirect:"follow",credentials:"omit"});
@@ -65,7 +65,7 @@ async function navigate(raw,{record=true}={}){
   }
 }
 function extractInlineCSS(tree){
-  const chunks=[];const walk=n=>{if(n.tagName==="style")chunks.push(n.textContent||"");(n.children||[]).forEach(walk)};
+  const chunks=[];const walk=n=>{if(n.tagName==="style")chunks.push((n.children||[]).map(child=>child.text||"").join(""));(n.children||[]).forEach(walk)};
   walk(tree);return chunks.join("\n");
 }
 function submit(value){navigate(value)}
