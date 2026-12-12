@@ -17,7 +17,9 @@ function normalizeProxyServer(value) {
   if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) {
     throw new Error("Supported proxy protocols: HTTP, HTTPS, SOCKS4 and SOCKS5.");
   }
-  if (!parsed.hostname || !parsed.port) {
+  const authority = value.trim().slice(value.trim().indexOf("://") + 3).split("/")[0];
+  const hasExplicitPort = /:\\d+$/.test(authority);
+  if (!parsed.hostname || (!parsed.port && !hasExplicitPort)) {
     throw new Error("Proxy address must include a host and port.");
   }
   if (parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) {
