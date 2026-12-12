@@ -19,9 +19,11 @@ let settingsPath = "";
 let mainWindow = null;
 
 function isWebUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
+    if (url.username || url.password) return false;
+    return ["https:", "http:", "mailto:"].includes(url.protocol);
   } catch {
     return false;
   }
