@@ -118,6 +118,26 @@ test("CSS parser caps rule count and rejects oversized or dangerous values", () 
     rule.declarations.background === undefined));
 });
 
+test("CSS parser allows normal dimensions and rejects oversized or computed dimensions", () => {
+  const tree = parseHTML('<div id="safe"></div><div id="large"></div><div id="computed"></div>');
+  const rules = parseCSS(
+    "#safe { font-size: 16px; padding: 12px; width: 800px; }" +
+    "#large { font-size: 999999px; padding: 5000px; width: 99999999px; }" +
+    "#computed { width: calc(100vw * 999999); }"
+  );
+  applyStyles(tree, rules);
+  const safe = tree.children[0];
+  const large = tree.children[1];
+  const computed = tree.children[2];
+  assert.equal(safe.computedStyle["font-size"], "16px");
+  assert.equal(safe.computedStyle.padding, "12px");
+  assert.equal(safe.computedStyle.width, "800px");
+  assert.equal(large.computedStyle["font-size"], undefined);
+  assert.equal(large.computedStyle.padding, undefined);
+  assert.equal(large.computedStyle.width, undefined);
+  assert.equal(computed.computedStyle.width, undefined);
+});
+
 test("HTML parser recovers from omitted paragraph and list item end tags", () => {
   const tree = parseHTML("<ul><li>one<li>two</ul><p>first<p>second");
   const list = tree.children[0];
