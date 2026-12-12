@@ -1,3 +1,6 @@
+const MAX_TREE_DEPTH = 256;
+const MAX_TREE_NODES = 100000;
+
 const VOID_TAGS = new Set([
   "area", "base", "br", "col", "embed", "hr", "img", "input",
   "link", "meta", "param", "source", "track", "wbr"
@@ -74,6 +77,7 @@ function appendText(parent, text) {
     children: [],
     parent
   });
+  return true;
 }
 
 export function parseHTML(source) {
@@ -84,6 +88,7 @@ export function parseHTML(source) {
     parent: null
   };
   const stack = [root];
+  let nodeCount = 1;
   const input = String(source ?? "");
   const tokens = input.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^"'<>]*(?:"[^"]*"|'[^']*'[^"'<>]*)*?>|[^<]+|</g) || [];
 
@@ -111,6 +116,10 @@ export function parseHTML(source) {
       const name = match[1].toLowerCase();
       closeOpenElement(stack, name);
 
+      if (++nodeCount > MAX_TREE_NODES) {
+        throw new Error("HTML document contains too many nodes to process safely.");
+      }
+
       const parent = stack[stack.length - 1];
       const node = {
         tagName: name,
@@ -120,11 +129,18 @@ export function parseHTML(source) {
       };
       parent.children.push(node);
 
-      if (!VOID_TAGS.has(name) && !/\/\s*>$/.test(token)) stack.push(node);
+      if (!VOID_TAGS.has(name) && !/\/\s*>$/.test(token)) {
+        if (stack.length >= MAX_TREE_DEPTH + 1) {
+          throw new Error("HTML document nesting is too deep to process safely.");
+        }
+        stack.push(node);
+      }
       continue;
     }
 
-    appendText(stack[stack.length - 1], token);
+    if (appendText(stack[stack.length - 1], token) && ++nodeCount > MAX_TREE_NODES) {
+      throw new Error("HTML document contains too many nodes to process safely.");
+    }
   }
 
   const titleNode = find(root, "title");
