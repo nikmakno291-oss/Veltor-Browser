@@ -1,19 +1,99 @@
-const SAFE_PROPERTIES=new Set(["color","background","background-color","font-size","font-weight","font-family","font-style","text-align","text-decoration","margin","margin-top","margin-bottom","padding","padding-left","padding-right","display","width","max-width","border","border-radius","line-height"]);
-export function parseCSS(source){
- const rules=[];const re=/([^{}]+)\{([^{}]*)\}/g;let match;
- while((match=re.exec(String(source)))){const selectors=match[1].split(",").map(x=>x.trim()).filter(Boolean);const declarations={};
-  match[2].split(";").forEach(part=>{const i=part.indexOf(":");if(i<1)return;const key=part.slice(0,i).trim().toLowerCase();const value=part.slice(i+1).trim();if(SAFE_PROPERTIES.has(key)&&!/[<>]|url\s*\(|expression\s*\(/i.test(value))declarations[key]=value});
-  if(Object.keys(declarations).length)selectors.forEach(selector=>rules.push({selector,declarations}));
- }
- return rules;
+const SAFE_PROPERTIES = new Set([
+  "color", "background", "background-color", "font-size", "font-weight",
+  "font-family", "font-style", "text-align", "text-decoration",
+  "margin", "margin-top", "margin-bottom", "padding", "padding-left",
+  "padding-right", "display", "width", "max-width", "border",
+  "border-radius", "line-height"
+]);
+
+const MAX_CSS_CHARS = 256 * 1024;
+const MAX_CSS_RULES = 128;
+const MAX_SELECTORS_PER_RULE = 16;
+const MAX_DECLARATIONS_PER_RULE = 20;
+const MAX_SELECTOR_LENGTH = 128;
+const MAX_VALUE_LENGTH = 256;
+
+function compileSelector(selector) {
+  if (typeof selector !== "string" || selector.length > MAX_SELECTOR_LENGTH) return null;
+  const simple = selector.split(/\s+|>/).filter(Boolean).at(-1);
+  if (!simple) return null;
+
+  const tagMatch = simple.match(/^[a-zA-Z][\w-]*/);
+  const idMatch = simple.match(/#([\w-]+)/);
+  const classes = [...simple.matchAll(/\.([\w-]+)/g)].map((match) => match[1]);
+
+  if (!tagMatch && !idMatch && classes.length === 0) return null;
+  return {
+    tag: tagMatch ? tagMatch[0].toLowerCase() : null,
+    id: idMatch ? idMatch[1] : null,
+    classes
+  };
 }
-function matches(node,selector){
- if(node.tagName==="#text")return false;
- const simple=selector.split(/\s+|>/).filter(Boolean).at(-1);if(!simple)return false;
- const id=simple.match(/#([\w-]+)/);if(id&&node.attributes.id!==id[1])return false;
- const classes=[...simple.matchAll(/\.([\w-]+)/g)].map(x=>x[1]);const own=(node.attributes.class||"").split(/\s+/);if(classes.some(x=>!own.includes(x)))return false;
- const tag=simple.match(/^[a-zA-Z][\w-]*/);return !tag||node.tagName===tag[0].toLowerCase();
+
+function matches(node, selector) {
+  if (!selector || node.tagName === "#text") return false;
+  if (selector.tag && node.tagName !== selector.tag) return false;
+  if (selector.id && node.attributes.id !== selector.id) return false;
+  if (selector.classes.length) {
+    const own = (node.attributes.class || "").split(/\s+/);
+    if (selector.classes.some((name) => !own.includes(name))) return false;
+  }
+  return true;
 }
-export function applyStyles(root,rules){
- const walk=node=>{node.computedStyle={};for(const rule of rules)if(matches(node,rule.selector))Object.assign(node.computedStyle,rule.declarations);(node.children||[]).forEach(walk)};walk(root);return root;
+
+export function parseCSS(source) {
+  const css = String(source ?? "").slice(0, MAX_CSS_CHARS);
+  const rules = [];
+  const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+  let match;
+
+  while (rules.length < MAX_CSS_RULES && (match = rulePattern.exec(css))) {
+    const selectors = match[1]
+      .split(",")
+      .slice(0, MAX_SELECTORS_PER_RULE)
+      .map((selector) => selector.trim())
+      .map((selector) => ({ source: selector, compiled: compileSelector(selector) }))
+      .filter((selector) => selector.compiled);
+
+    if (!selectors.length) continue;
+
+    const declarations = Object.create(null);
+    for (const part of match[2].split(";").slice(0, MAX_DECLARATIONS_PER_RULE)) {
+      const separator = part.indexOf(":");
+      if (separator < 1) continue;
+
+      const property = part.slice(0, separator).trim().toLowerCase();
+      const value = part.slice(separator + 1).trim();
+      if (!SAFE_PROPERTIES.has(property) || !value ||
+          value.length > MAX_VALUE_LENGTH ||
+          /[<>]|url\s*\(|expression\s*\(|@import|behavior\s*:|-moz-binding/i.test(value)) {
+        continue;
+      }
+      declarations[property] = value;
+    }
+
+    if (Object.keys(declarations).length) {
+      for (const selector of selectors) {
+        rules.push({ selector: selector.compiled, declarations });
+        if (rules.length >= MAX_CSS_RULES) break;
+      }
+    }
+  }
+
+  return rules;
+}
+
+export function applyStyles(root, rules) {
+  const safeRules = Array.isArray(rules) ? rules.slice(0, MAX_CSS_RULES) : [];
+  const walk = (node) => {
+    node.computedStyle = Object.create(null);
+    for (const rule of safeRules) {
+      if (matches(node, rule.selector)) {
+        Object.assign(node.computedStyle, rule.declarations);
+      }
+    }
+    (node.children || []).forEach(walk);
+  };
+  walk(root);
+  return root;
 }
