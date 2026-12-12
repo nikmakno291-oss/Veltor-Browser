@@ -1,5 +1,6 @@
 const BLOCK_TAGS = new Set(["html","body","main","header","footer","nav","section","article","div","p","h1","h2","h3","h4","ul","ol","li","pre","blockquote","table","form"]);
-const DROP_TAGS = new Set(["script","iframe","object","embed","applet","base","meta","link"]);
+const DROP_TAGS = new Set(["head","title","style","script","iframe","object","embed","applet","base","meta","link"]);
+const ALLOWED_TAGS = new Set(["html","body","header","footer","nav","main","a","abbr","address","article","aside","b","blockquote","br","caption","code","dd","del","details","div","dl","dt","em","figcaption","figure","h1","h2","h3","h4","h5","h6","hr","i","img","kbd","li","mark","ol","p","pre","s","section","small","span","strong","sub","summary","sup","table","tbody","td","th","thead","tr","u","ul"]);
 const ALLOWED_ATTRS = new Set(["id","class","title","alt","width","height","colspan","rowspan","type","value","placeholder","name"]);
 
 function safeUrl(value, baseUrl, attributeName) {
@@ -32,9 +33,7 @@ export function createElementFromTree(tree, baseUrl = location.href) {
 function build(node, baseUrl) {
   if (node.tagName === "#text") return document.createTextNode(node.text || "");
   if (DROP_TAGS.has(node.tagName)) return null;
-
-  const allowed = new Set(["a","abbr","address","article","aside","b","blockquote","br","caption","code","dd","del","details","div","dl","dt","em","figcaption","figure","h1","h2","h3","h4","hr","i","img","kbd","li","main","mark","ol","p","pre","s","section","small","span","strong","sub","summary","sup","table","tbody","td","th","thead","tr","u","ul"]);
-  if (!allowed.has(node.tagName)) return document.createTextNode(getTextContent(node));
+  if (!ALLOWED_TAGS.has(node.tagName)) return document.createTextNode(getTextContent(node));
 
   const el = document.createElement(node.tagName);
   for (const [key, value] of Object.entries(node.attributes || {})) {
