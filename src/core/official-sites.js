@@ -1,28 +1,28 @@
 const OFFICIAL_SITES = Object.freeze([
-  { name: "YouTube", domain: "youtube.com", aliases: ["youtube", "ютуб"] },
-  { name: "Google", domain: "google.com", aliases: ["google", "гугл"] },
-  { name: "Wikipedia", domain: "wikipedia.org", aliases: ["wikipedia", "википедия"] },
-  { name: "GitHub", domain: "github.com", aliases: ["github", "гитхаб"] },
-  { name: "MDN Web Docs", domain: "developer.mozilla.org", aliases: ["mdn", "mdn web docs"] },
-  { name: "ChatGPT", domain: "chatgpt.com", aliases: ["chatgpt", "чатгпт"] },
-  { name: "OpenAI", domain: "openai.com", aliases: ["openai", "опенаи"] },
-  { name: "Яндекс", domain: "yandex.ru", aliases: ["яндекс", "yandex"] },
-  { name: "Reddit", domain: "reddit.com", aliases: ["reddit", "реддит"] },
-  { name: "Steam", domain: "store.steampowered.com", aliases: ["steam", "стим"] },
-  { name: "Microsoft", domain: "microsoft.com", aliases: ["microsoft", "майкрософт"] },
-  { name: "Apple", domain: "apple.com", aliases: ["apple", "эпл"] },
-  { name: "Ozon", domain: "ozon.ru", aliases: ["ozon", "озон"] },
-  { name: "VK", domain: "vk.com", aliases: ["vk", "вк", "вконтакте"] },
-  { name: "Discord", domain: "discord.com", aliases: ["discord", "дискорд"] },
-  { name: "Telegram", domain: "telegram.org", aliases: ["telegram", "телеграм"] }
+  { name: "YouTube", domain: "youtube.com", brand: "youtube", aliases: ["youtube", "ютуб"] },
+  { name: "Google", domain: "google.com", brand: "google", aliases: ["google", "гугл"] },
+  { name: "Wikipedia", domain: "wikipedia.org", brand: "wikipedia", aliases: ["wikipedia", "википедия"] },
+  { name: "GitHub", domain: "github.com", brand: "github", aliases: ["github", "гитхаб"] },
+  { name: "MDN Web Docs", domain: "developer.mozilla.org", brand: "mdn", aliases: ["mdn", "mdn web docs"] },
+  { name: "ChatGPT", domain: "chatgpt.com", brand: "chatgpt", aliases: ["chatgpt", "чатгпт"] },
+  { name: "OpenAI", domain: "openai.com", brand: "openai", aliases: ["openai", "опенаи"] },
+  { name: "Яндекс", domain: "yandex.ru", brand: "yandex", aliases: ["яндекс", "yandex"] },
+  { name: "Reddit", domain: "reddit.com", brand: "reddit", aliases: ["reddit", "реддит"] },
+  { name: "Steam", domain: "store.steampowered.com", brand: "steam", aliases: ["steam", "стим"] },
+  { name: "Microsoft", domain: "microsoft.com", brand: "microsoft", aliases: ["microsoft", "майкрософт"] },
+  { name: "Apple", domain: "apple.com", brand: "apple", aliases: ["apple", "эпл"] },
+  { name: "Ozon", domain: "ozon.ru", brand: "ozon", aliases: ["ozon", "озон"] },
+  { name: "VK", domain: "vk.com", brand: "vk", aliases: ["vk", "вк", "вконтакте"] },
+  { name: "Discord", domain: "discord.com", brand: "discord", aliases: ["discord", "дискорд"] },
+  { name: "Telegram", domain: "telegram.org", brand: "telegram", aliases: ["telegram", "телеграм"] }
 ]);
 
 function normalizeSearchName(value) {
   return String(value ?? "")
     .normalize("NFKC")
     .toLocaleLowerCase("ru")
-    .replace(/\b(?:официальный|official)\b/gu, " ")
-    .replace(/\b(?:сайт|website|site)\b/gu, " ")
+    .replace(/(?<![\p{L}\p{N}])(?:официальный|official)(?![\p{L}\p{N}])/gu, " ")
+    .replace(/(?<![\p{L}\p{N}])(?:сайт|website|site)(?![\p{L}\p{N}])/gu, " ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/gu, " ");
@@ -69,7 +69,7 @@ export function detectLookalikeDomain(value) {
   if (!hostname || findOfficialSiteByHost(hostname)) return null;
 
   for (const site of OFFICIAL_SITES) {
-    const brand = site.domain.split(".")[0];
+    const brand = site.brand;
     if (hostname.includes(brand)) {
       return Object.freeze({
         name: site.name,
