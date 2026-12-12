@@ -690,6 +690,12 @@ function renderSettingsContent() {
     languageChoices.append(choice);
   });
   panel.append(languageChoices);
+
+  appendSettingsSection(t("keyboardShortcuts"));
+  const shortcutsHelp = document.createElement("p");
+  shortcutsHelp.className = "settings-status";
+  shortcutsHelp.textContent = t("keyboardShortcutsHelp");
+  panel.append(shortcutsHelp);
 }
 
 function renderToolsContent() {
