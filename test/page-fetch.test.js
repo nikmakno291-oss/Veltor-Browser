@@ -129,3 +129,17 @@ test("desktop network falls back to UTF-8 for an unsupported declared charset", 
   const result = await fetchPage(fakeNet, "https://example.com/", 1024);
   assert.equal(result.text, "Hello");
 });
+
+test("desktop network does not mistake a non-HTML MIME type containing text/html in a parameter", async () => {
+  const fakeNet = {
+    async fetch() {
+      return new Response("<html>not actually HTML</html>", {
+        status: 200,
+        headers: { "content-type": "application/octet-stream; name=text/html" }
+      });
+    }
+  };
+  const result = await fetchPage(fakeNet, "https://example.com/file", 1024);
+  assert.equal(result.contentType, "application/octet-stream; name=text/html");
+  assert.equal(result.text, "");
+});
