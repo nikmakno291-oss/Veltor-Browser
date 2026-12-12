@@ -29,12 +29,12 @@ function normalizePageRequest(rawUrl, maxBytes) {
 }
 
 function decodePageText(bytes, contentType) {
-  const charsetMatch = String(contentType || "").match(/\\bcharset\\s*=\\s*["']?([^;"'\\s]+)/i);
+  const charsetMatch = String(contentType || "").match(/\bcharset\s*=\s*["']?([^;"'\s]+)/i);
   const charset = charsetMatch?.[1] || "utf-8";
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {
-    return decodePageText(bytes, contentType);
+    return new TextDecoder("utf-8").decode(bytes);
   }
 }
 
@@ -49,7 +49,7 @@ async function readLimitedText(response, maxBytes, contentType) {
     if (bytes.byteLength > maxBytes) {
       throw new Error("The page exceeds the selected memory limit.");
     }
-    return new TextDecoder("utf-8").decode(bytes);
+    return decodePageText(bytes, contentType);
   }
 
   const reader = response.body.getReader();
