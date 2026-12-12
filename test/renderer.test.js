@@ -50,8 +50,8 @@ test("renderer resolves relative links and drops unsafe protocols and event attr
     assert.equal(safeLink.attributes.href, "https://example.com/account");
     assert.equal(safeLink.attributes.onclick, undefined);
     assert.equal(safeLink.attributes.style, undefined);
-    assert.equal(safeLink.attributes.target, "_blank");
-    assert.equal(safeLink.attributes.rel, "noopener noreferrer");
+    assert.equal(safeLink.target, "_blank");
+    assert.equal(safeLink.rel, "noopener noreferrer");
     assert.equal(fragment.children[1].attributes.href, undefined);
   } finally {
     globalThis.document = previous;
