@@ -1,0 +1,34 @@
+# System requirements (preview)
+
+This document describes the current Windows desktop packaging target. It is a provisional compatibility guide, not a measured minimum-hardware certification.
+
+## Supported target
+
+- **OS:** Windows 10 or Windows 11, 64-bit.
+- **Architecture:** x64 (Intel/AMD). The current NSIS build targets only `x64`.
+- **Runtime:** the packaged desktop app includes Electron; end users do not need to install Node.js separately.
+- **Development:** Node.js 22 or newer, npm, and an internet connection for dependency installation.
+- **Storage:** keep at least 1 GB free for installation, updates and browser cache. Actual installer size is checked by CI and must remain below the project's 800 MB ceiling.
+
+## Practical hardware guidance
+
+- **4 GB RAM:** may start, but multitasking and multiple tabs can be constrained.
+- **8 GB RAM or more:** recommended for normal desktop use.
+- **CPU:** modern 64-bit Intel or AMD processor. No dedicated graphics card is specified; integrated graphics may work.
+- **Display:** 1280×720 or higher is recommended for comfortable use.
+
+These RAM and display values are practical estimates, not results of a completed benchmark matrix. Performance depends on the operating system, graphics drivers, open tabs and other running programs.
+
+## Known limitations
+
+- 32-bit Windows and ARM64 Windows installers are not currently built.
+- macOS and Linux installers are not currently configured.
+- The current Veltor page renderer is experimental: it uses Fetch and is subject to CORS, does not execute JavaScript from websites, and does not yet provide full Chrome/Firefox compatibility.
+- The project has not yet completed compatibility testing across a range of physical PCs.
+
+## How to verify a PC
+
+1. Check that Windows is 64-bit.
+2. Check that the CPU supports x64.
+3. Check available RAM and free disk space.
+4. Use the latest successful Windows build from GitHub Actions as the packaging check; a successful build does not replace testing on the target PC.
