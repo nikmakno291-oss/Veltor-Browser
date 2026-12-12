@@ -12,6 +12,32 @@ const MAX_SELECTORS_PER_RULE = 16;
 const MAX_DECLARATIONS_PER_RULE = 20;
 const MAX_SELECTOR_LENGTH = 128;
 const MAX_VALUE_LENGTH = 256;
+const MAX_DIMENSION_BY_PROPERTY = Object.freeze({
+  "font-size": 96,
+  margin: 512,
+  "margin-top": 512,
+  "margin-bottom": 512,
+  padding: 256,
+  "padding-left": 256,
+  "padding-right": 256,
+  width: 4096,
+  "max-width": 4096,
+  border: 64,
+  "border-radius": 128,
+  "line-height": 256
+});
+
+function hasOversizedDimension(property, value) {
+  const maximum = MAX_DIMENSION_BY_PROPERTY[property];
+  if (maximum === undefined) return false;
+
+  const dimensions = value.matchAll(/(?:^|[\\s,])(-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)(?:px|em|rem|%|vh|vw)?(?=$|[\\s,])/gi);
+  for (const dimension of dimensions) {
+    const number = Number(dimension[1]);
+    if (!Number.isFinite(number) || Math.abs(number) > maximum) return true;
+  }
+  return false;
+}
 
 function compileSelector(selector) {
   if (typeof selector !== "string" || selector.length > MAX_SELECTOR_LENGTH) return null;
