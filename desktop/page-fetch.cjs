@@ -135,7 +135,8 @@ async function fetchPage(net, rawUrl, maxBytes, options = {}) {
     };
   }
 
-  if (!/(?:text\/html|text\/plain)/i.test(contentType)) {
+  const mediaType = contentType.split(";")[0].trim().toLowerCase();
+  if (mediaType !== "text/html" && mediaType !== "text/plain") {
     return {
       ok: true,
       status: response.status,
