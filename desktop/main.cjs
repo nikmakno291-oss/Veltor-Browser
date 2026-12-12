@@ -2,9 +2,11 @@
 
 const { app, BrowserWindow, shell, ipcMain, session, dialog } = require("electron");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const fs = require("node:fs/promises");
 const { execFile } = require("node:child_process");
 const { normalizeProxyServer } = require("./proxy-config.cjs");
+const { interpretDefenderExitCode } = require("./defender-result.cjs");
 
 const DEFAULT_RUNTIME_SETTINGS = {
   proxyEnabled: false,
@@ -26,8 +28,16 @@ function isWebUrl(value) {
 }
 
 function assertTrustedSender(event) {
-  const frameUrl = event.senderFrame?.url || "";
-  if (!frameUrl.startsWith("file://")) {
+  const expectedUrl = pathToFileURL(path.resolve(__dirname, "..", "index.html")).href;
+  const frame = event.senderFrame;
+  const isTrustedMainFrame =
+    Boolean(mainWindow) &&
+    !mainWindow.isDestroyed() &&
+    event.sender === mainWindow.webContents &&
+    frame === event.sender.mainFrame &&
+    frame?.url === expectedUrl;
+
+  if (!isTrustedMainFrame) {
     throw new Error("This action is available only from the Veltor interface.");
   }
 }
@@ -203,15 +213,28 @@ function executeDefenderScan(executable, targetPath) {
       ["-Scan", "-ScanType", "3", "-File", targetPath],
       { windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => {
-        if (error) {
-          reject(new Error(
-            error.killed
-              ? "Microsoft Defender scan timed out."
-              : (stderr || error.message || "Microsoft Defender scan failed.")
-          ));
+        if (error?.killed) {
+          reject(new Error("Microsoft Defender scan timed out."));
           return;
         }
-        resolve(String(stdout || stderr || "").slice(0, 4000));
+
+        const exitCode = error
+          ? (Number.isInteger(error.code) ? error.code : null)
+          : 0;
+        const status = interpretDefenderExitCode(exitCode);
+        const output = String(stdout || stderr || "").slice(0, 4000);
+
+        if (status === "failed") {
+          reject(new Error(stderr || error?.message || "Microsoft Defender scan failed."));
+          return;
+        }
+
+        resolve({
+          status,
+          output: output || (status === "review"
+            ? "Microsoft Defender returned exit code 2. Review the scan details in Windows Security."
+            : "Microsoft Defender scan process completed.")
+        });
       }
     );
   });
@@ -237,12 +260,15 @@ ipcMain.handle("veltor:security:scan-file", async (event) => {
     throw new Error("Microsoft Defender command-line scanner was not found on this PC.");
   }
 
-  const output = await executeDefenderScan(executable, targetPath);
+  const scan = await executeDefenderScan(executable, targetPath);
   return {
     cancelled: false,
     fileName: path.basename(targetPath),
-    output,
-    message: "Scan completed. Open Windows Security → Protection history to review detections."
+    status: scan.status,
+    output: scan.output,
+    message: scan.status === "review"
+      ? "The scan needs review. Open Windows Security → Protection history."
+      : "The scan process completed. Review Windows Security for details."
   };
 });
 
