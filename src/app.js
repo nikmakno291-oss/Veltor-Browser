@@ -945,8 +945,9 @@ function renderToolsContent() {
   const area = document.createElement("textarea");
   area.className = "tool-notes";
   area.rows = 5;
+  area.maxLength = 16384;
   area.placeholder = english ? "Write something to remember…" : "Запишите то, что нужно запомнить…";
-  try { area.value = localStorage.getItem("veltor.quickNotes") || ""; } catch {}
+  try { area.value = (localStorage.getItem("veltor.quickNotes") || "").slice(0, 16384); } catch {}
   const save = document.createElement("button");
   save.type = "button";
   save.className = "panel-action";
