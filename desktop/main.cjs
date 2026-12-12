@@ -65,7 +65,14 @@ async function loadRuntimeSettings() {
 
 async function saveRuntimeSettings() {
   await fs.mkdir(path.dirname(settingsPath), { recursive: true });
-  await fs.writeFile(settingsPath, JSON.stringify(runtimeSettings, null, 2), "utf8");
+  const temporaryPath = settingsPath + ".tmp";
+  try {
+    await fs.writeFile(temporaryPath, JSON.stringify(runtimeSettings, null, 2), "utf8");
+    await fs.rename(temporaryPath, settingsPath);
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function applyProxySettings() {
@@ -100,6 +107,7 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
+      webviewTag: false,
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -110,14 +118,15 @@ function createWindow() {
 
   mainWindow.webContents.setBackgroundThrottling(true);
   applyWebRTCProtection(runtimeSettings.protectWebRTC);
+  mainWindow.webContents.on("will-attach-webview", (event) => event.preventDefault());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isWebUrl(url)) shell.openExternal(url);
+    if (isWebUrl(url)) void shell.openExternal(url).catch(() => {});
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
     if (targetUrl !== mainWindow.webContents.getURL()) {
       event.preventDefault();
-      if (isWebUrl(targetUrl)) shell.openExternal(targetUrl);
+      if (isWebUrl(targetUrl)) void shell.openExternal(targetUrl).catch(() => {});
     }
   });
   mainWindow.on("closed", () => {
@@ -203,9 +212,16 @@ ipcMain.handle("veltor:proxy:set", async (event, options = {}) => {
 
 ipcMain.handle("veltor:privacy:webrtc", async (event, enabled) => {
   assertTrustedSender(event);
+  const previous = runtimeSettings.protectWebRTC;
   runtimeSettings.protectWebRTC = enabled !== false;
-  applyWebRTCProtection(runtimeSettings.protectWebRTC);
-  await saveRuntimeSettings();
+  try {
+    applyWebRTCProtection(runtimeSettings.protectWebRTC);
+    await saveRuntimeSettings();
+  } catch (error) {
+    runtimeSettings.protectWebRTC = previous;
+    applyWebRTCProtection(previous);
+    throw error;
+  }
   return { enabled: runtimeSettings.protectWebRTC };
 });
 
@@ -337,6 +353,10 @@ ipcMain.handle("veltor:memory:get", (event) => {
 });
 
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+  session.defaultSession.setPermissionCheckHandler(() => false);
   await loadRuntimeSettings();
   try {
     await applyProxySettings();
@@ -351,5 +371,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("window-all-closed", () => {
+  for (const controller of activePageRequests.values()) controller.abort();
+  activePageRequests.clear();
   if (process.platform !== "darwin") app.quit();
 });
