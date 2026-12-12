@@ -24,7 +24,7 @@ function normalizeProxyServer(value) {
   if (!parsed.hostname || !Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
     throw new Error("Proxy address must include a valid host and port.");
   }
-  if (parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) {
+  if (parsed.username || parsed.password || (parsed.pathname && parsed.pathname !== "/") || parsed.search || parsed.hash) {
     throw new Error("Do not include a login, password, path or query in the proxy address.");
   }
 
