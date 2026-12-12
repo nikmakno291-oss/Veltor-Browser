@@ -8,7 +8,10 @@ bool is_web_url(std::string_view value) {
     auto starts = [value](std::string_view prefix) {
         return value.size() >= prefix.size() &&
           std::equal(prefix.begin(), prefix.end(), value.begin(),
-            [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+            [](char a, char b) {
+                return std::tolower(static_cast<unsigned char>(a)) ==
+                       std::tolower(static_cast<unsigned char>(b));
+            });
     };
     if (!(starts("https://") || starts("http://"))) return false;
     const auto offset = value.find("://") + 3;
@@ -30,7 +33,8 @@ std::vector<HtmlToken> tokenize_html(std::string_view input, Limits limits) {
         if (input.substr(cursor, 4) == "<!--") {
             const auto end = input.find("-->", cursor + 4);
             const auto stop = end == std::string_view::npos ? input.size() : end + 3;
-            push({HtmlToken::Kind::Comment, {}, std::string(input.substr(cursor + 4, (end == std::string_view::npos ? input.size() : end) - cursor - 4))});
+            const auto content_end = end == std::string_view::npos ? input.size() : end;
+            push({HtmlToken::Kind::Comment, {}, std::string(input.substr(cursor + 4, content_end - cursor - 4))});
             cursor = stop;
         } else if (input[cursor] == '<') {
             const auto end = input.find('>', cursor + 1);
