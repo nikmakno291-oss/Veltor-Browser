@@ -453,8 +453,6 @@ function renderQuickLinks() {
     open.className = removable ? "quick-site" : "";
     open.setAttribute("aria-label", title);
     const icon = document.createElement("img");
-    let domain = "";
-    try { domain = new URL(url).hostname; } catch {}
     icon.src = new URL("/favicon.ico", url).href;
     icon.alt = "";
     icon.loading = "lazy";
