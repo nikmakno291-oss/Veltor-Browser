@@ -11,7 +11,7 @@
     "dist:win": "electron-builder --win nsis --publish never && node scripts/check-installer-size.cjs"
   },
   "devDependencies": {
-    "electron": "^39.2.7",
+    "electron": "^45.7.0",
     "electron-builder": "^26.3.0"
   },
   "build": {
@@ -46,6 +46,6 @@
     "compression": "maximum"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   }
 }
