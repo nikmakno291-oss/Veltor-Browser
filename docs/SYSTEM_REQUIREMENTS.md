@@ -7,7 +7,7 @@ This document describes the current Windows desktop packaging target. It is a pr
 - **OS:** Windows 10 or Windows 11, 64-bit.
 - **Architecture:** x64 (Intel/AMD). The current NSIS build targets only `x64`.
 - **Runtime:** the packaged desktop app includes Electron; end users do not need to install Node.js separately.
-- **Development:** Node.js 22 or newer, npm, and an internet connection for dependency installation.
+- **Development:** Node.js 24 or newer, npm, and an internet connection for dependency installation.
 - **Storage:** keep at least 1 GB free for installation, updates and browser cache. Actual installer size is checked by CI and must remain below the project's 800 MB ceiling.
 
 ## Practical hardware guidance
