@@ -95,7 +95,7 @@ export function scanPageSource(source, pageUrl) {
   return {
     status: findings.some((item) => item.severity === "danger")
       ? "danger"
-      : findings.length ? "warning" : "clear",
+      : findings.length ? "warning" : html.length ? "clear" : "unknown",
     findings,
     scannedBytes: new TextEncoder().encode(sample).byteLength,
     truncated
