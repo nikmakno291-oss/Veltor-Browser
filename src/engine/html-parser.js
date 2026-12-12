@@ -217,7 +217,7 @@ export function parseHTML(source) {
   }
 
   const titleNode = find(root, "title");
-  root.title = titleNode ? textContent(titleNode).trim() : "";
+  root.title = titleNode ? textContent(titleNode, 512).trim() : "";
   return root;
 }
 
@@ -230,7 +230,13 @@ function find(node, name) {
   return null;
 }
 
-function textContent(node) {
-  if (node.tagName === "#text") return node.text;
-  return node.children.map(textContent).join("");
+function textContent(node, maxChars = 512) {
+  if (maxChars <= 0) return "";
+  if (node.tagName === "#text") return node.text.slice(0, maxChars);
+  let result = "";
+  for (const child of node.children) {
+    if (result.length >= maxChars) break;
+    result += textContent(child, maxChars - result.length);
+  }
+  return result;
 }
