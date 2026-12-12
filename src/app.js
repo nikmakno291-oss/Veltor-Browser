@@ -224,7 +224,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   if (history === "push") tab.push(url);
   tab.title = t("loading");
   tab.document = null;
-  tab.securityReport = null;
+  tab.securityReport = scanPageSource("", url);
 
   updateVisibleTab(tab, t("loadingUrl") + url);
 
@@ -273,7 +273,7 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
   } catch (error) {
     if (requestId !== tab.requestId) return;
 
-    tab.securityReport = null;
+    tab.securityReport = scanPageSource("", url);
     const message = document.createElement("section");
     const heading = document.createElement("h2");
     heading.textContent = t("pageUnavailable");
@@ -384,6 +384,7 @@ $("home").addEventListener("click", () => {
   tab.url = "";
   tab.title = t("newTab");
   tab.document = null;
+  tab.securityReport = null;
   tab.entries = [];
   tab.index = -1;
   showActive();
@@ -772,6 +773,58 @@ function renderSettingsContent() {
   panel.append(shortcutsHelp);
 }
 
+function renderProtectionContent() {
+  const intro = document.createElement("p");
+  intro.className = "settings-status";
+  intro.textContent = t("protectionIntro");
+  panel.append(intro);
+
+  const report = activeTab()?.securityReport;
+  if (report && report.status !== "unknown") {
+    const notice = createSecurityNotice(report);
+    if (notice) panel.append(notice);
+  } else {
+    const empty = document.createElement("p");
+    empty.className = "panel-item";
+    empty.textContent = t("securityNoPage");
+    panel.append(empty);
+  }
+
+  const section = document.createElement("section");
+  section.className = "tool-card";
+  const title = document.createElement("h3");
+  title.textContent = t("defenderScanTitle");
+  const description = document.createElement("p");
+  description.className = "settings-status";
+  description.textContent = t("defenderScanHelp");
+  const scanButton = document.createElement("button");
+  scanButton.type = "button";
+  scanButton.className = "panel-action settings-wide-action";
+  scanButton.textContent = t("defenderScanButton");
+  scanButton.disabled = !window.veltorRuntime?.scanFileWithDefender;
+  const scanStatus = document.createElement("p");
+  scanStatus.className = "settings-status";
+  scanStatus.textContent = scanButton.disabled ? t("desktopOnly") : "";
+  scanButton.addEventListener("click", async () => {
+    scanButton.disabled = true;
+    scanStatus.textContent = t("defenderScanStarting");
+    try {
+      const result = await window.veltorRuntime.scanFileWithDefender();
+      if (result.cancelled) {
+        scanStatus.textContent = t("defenderScanCancelled");
+      } else {
+        scanStatus.textContent = t("defenderScanCompleted").replace("{file}", result.fileName);
+      }
+    } catch (error) {
+      scanStatus.textContent = t("defenderScanError") + " " + error.message;
+    } finally {
+      scanButton.disabled = false;
+    }
+  });
+  section.append(title, description, scanButton, scanStatus);
+  panel.append(section);
+}
+
 function renderToolsContent() {
   const english = document.documentElement.lang === "en";
   const section = document.createElement("section");
@@ -865,6 +918,7 @@ function openPanel(kind) {
   const heading = document.createElement("h2");
   heading.textContent =
     kind === "settings" ? t("settingsTitle") :
+    kind === "security" ? t("protection") :
     kind === "tools" ? t("tools") :
     kind === "bookmarks" ? t("bookmarks") : t("history");
 
@@ -884,6 +938,10 @@ function openPanel(kind) {
   }
   if (kind === "tools") {
     renderToolsContent();
+    return;
+  }
+  if (kind === "security") {
+    renderProtectionContent();
     return;
   }
 
