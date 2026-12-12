@@ -1,5 +1,19 @@
-const { app, BrowserWindow, shell } = require("electron");
+"use strict";
+
+const { app, BrowserWindow, shell, ipcMain, session } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs/promises");
+const { normalizeProxyServer } = require("./proxy-config.cjs");
+
+const DEFAULT_RUNTIME_SETTINGS = {
+  proxyEnabled: false,
+  proxyServer: "",
+  protectWebRTC: true
+};
+
+let runtimeSettings = { ...DEFAULT_RUNTIME_SETTINGS };
+let settingsPath = "";
+let mainWindow = null;
 
 function isWebUrl(value) {
   try {
@@ -10,32 +24,157 @@ function isWebUrl(value) {
   }
 }
 
+function assertTrustedSender(event) {
+  const frameUrl = event.senderFrame?.url || "";
+  if (!frameUrl.startsWith("file://")) {
+    throw new Error("This action is available only from the Veltor interface.");
+  }
+}
+
+async function loadRuntimeSettings() {
+  settingsPath = path.join(app.getPath("userData"), "runtime-settings.json");
+  try {
+    const saved = JSON.parse(await fs.readFile(settingsPath, "utf8"));
+    runtimeSettings = {
+      proxyEnabled: saved.proxyEnabled === true,
+      proxyServer: typeof saved.proxyServer === "string" ? saved.proxyServer : "",
+      protectWebRTC: saved.protectWebRTC !== false
+    };
+    if (runtimeSettings.proxyEnabled) {
+      runtimeSettings.proxyServer = normalizeProxyServer(runtimeSettings.proxyServer);
+    }
+  } catch {
+    runtimeSettings = { ...DEFAULT_RUNTIME_SETTINGS };
+  }
+}
+
+async function saveRuntimeSettings() {
+  await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+  await fs.writeFile(settingsPath, JSON.stringify(runtimeSettings, null, 2), "utf8");
+}
+
+async function applyProxySettings() {
+  if (runtimeSettings.proxyEnabled && runtimeSettings.proxyServer) {
+    await session.defaultSession.setProxy({
+      mode: "fixed_servers",
+      proxyRules: runtimeSettings.proxyServer,
+      proxyBypassRules: "localhost;127.0.0.1;[::1]"
+    });
+  } else {
+    await session.defaultSession.setProxy({ mode: "system" });
+  }
+  await session.defaultSession.closeAllConnections();
+}
+
+function applyWebRTCProtection(enabled) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setWebRTCIPHandlingPolicy(
+      enabled ? "disable_non_proxied_udp" : "default"
+    );
+  }
+}
+
 function createWindow() {
-  const window = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600,
-    backgroundColor: "#0b1020", title: "Veltor Browser", autoHideMenuBar: true,
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: "#0b1020",
+    title: "Veltor Browser",
+    autoHideMenuBar: true,
     webPreferences: {
-      nodeIntegration: false, contextIsolation: true, sandbox: true,
-      webSecurity: true, allowRunningInsecureContent: false
+      preload: path.join(__dirname, "preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false
     }
   });
 
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  mainWindow.webContents.setBackgroundThrottling(true);
+  applyWebRTCProtection(runtimeSettings.protectWebRTC);
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isWebUrl(url)) shell.openExternal(url);
     return { action: "deny" };
   });
-
-  window.webContents.on("will-navigate", (event, targetUrl) => {
-    if (targetUrl !== window.webContents.getURL()) {
+  mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
+    if (targetUrl !== mainWindow.webContents.getURL()) {
       event.preventDefault();
       if (isWebUrl(targetUrl)) shell.openExternal(targetUrl);
     }
   });
-
-  window.loadFile(path.join(__dirname, "..", "index.html"));
+  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
 }
 
-app.whenReady().then(() => {
+ipcMain.handle("veltor:proxy:get", (event) => {
+  assertTrustedSender(event);
+  return { enabled: runtimeSettings.proxyEnabled, server: runtimeSettings.proxyServer };
+});
+
+ipcMain.handle("veltor:proxy:set", async (event, options = {}) => {
+  assertTrustedSender(event);
+  const enabled = options.enabled === true;
+  const server = enabled ? normalizeProxyServer(options.server) : "";
+  const previous = { ...runtimeSettings };
+  runtimeSettings = { ...runtimeSettings, proxyEnabled: enabled, proxyServer: server };
+  try {
+    await applyProxySettings();
+    await saveRuntimeSettings();
+  } catch (error) {
+    runtimeSettings = previous;
+    await applyProxySettings().catch(() => {});
+    throw error;
+  }
+  return { enabled, server };
+});
+
+ipcMain.handle("veltor:privacy:webrtc", async (event, enabled) => {
+  assertTrustedSender(event);
+  runtimeSettings.protectWebRTC = enabled !== false;
+  applyWebRTCProtection(runtimeSettings.protectWebRTC);
+  await saveRuntimeSettings();
+  return { enabled: runtimeSettings.protectWebRTC };
+});
+
+ipcMain.handle("veltor:performance:set", (event, mode) => {
+  assertTrustedSender(event);
+  const safeMode = ["low", "balanced", "performance"].includes(mode) ? mode : "balanced";
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setBackgroundThrottling(true);
+    mainWindow.webContents.setImageAnimationPolicy(safeMode === "low" ? "noAnimation" : "animate");
+  }
+  return { mode: safeMode };
+});
+
+ipcMain.handle("veltor:cache:clear", async (event) => {
+  assertTrustedSender(event);
+  await session.defaultSession.clearCache();
+  return { cleared: true };
+});
+
+ipcMain.handle("veltor:memory:get", (event) => {
+  assertTrustedSender(event);
+  const metrics = app.getAppMetrics();
+  const workingSetKB = metrics.reduce((sum, item) => sum + (item.memory?.workingSetSize || 0), 0);
+  return {
+    processCount: metrics.length,
+    workingSetMB: Math.round(workingSetKB / 1024),
+    unit: "MB",
+    note: "Approximate sum of Veltor process working sets."
+  };
+});
+
+app.whenReady().then(async () => {
+  await loadRuntimeSettings();
+  try {
+    await applyProxySettings();
+  } catch {
+    runtimeSettings.proxyEnabled = false;
+    runtimeSettings.proxyServer = "";
+  }
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

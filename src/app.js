@@ -5,9 +5,11 @@ import { BrowserState } from "./core/state.js";
 import { normalizeAddress } from "./core/url.js";
 import { Storage } from "./core/storage.js";
 import { t, getLanguage, setLanguage, applyTranslations } from "./core/i18n.js";
+import { PreferencesStore } from "./core/preferences.js";
 
 const state = new BrowserState();
 const storage = new Storage();
+const preferences = new PreferencesStore();
 const $ = (id) => document.getElementById(id);
 const tabsNode = $("tabs");
 const address = $("address");
@@ -22,6 +24,42 @@ function setStatus(message) {
 
 function activeTab() {
   return state.active;
+}
+
+function createTab() {
+  const mode = preferences.get("memoryMode");
+  const limit = mode === "low" ? 4 : mode === "performance" ? 12 : 8;
+  if (state.tabs.length >= limit) {
+    setStatus(t("tabLimit").replace("{limit}", String(limit)));
+    return false;
+  }
+  state.newTab();
+  renderTabs();
+  showActive();
+  return true;
+}
+
+function applyPreferences() {
+  const values = preferences.getAll();
+  document.documentElement.dataset.theme = values.theme;
+  document.documentElement.style.setProperty("--ui-scale", String(values.fontScale / 100));
+  document.body.classList.toggle("compact-ui", values.compactUI);
+  document.body.classList.toggle("memory-low", values.memoryMode === "low");
+}
+
+function updatePreferences(patch) {
+  const updated = preferences.update(patch);
+  applyPreferences();
+  if (window.veltorRuntime && Object.prototype.hasOwnProperty.call(patch, "protectWebRTC")) {
+    window.veltorRuntime.setWebRTCProtection(updated.protectWebRTC)
+      .catch(() => setStatus(t("runtimeApplyFailed")));
+  }
+  if (window.veltorRuntime && Object.prototype.hasOwnProperty.call(patch, "memoryMode")) {
+    window.veltorRuntime.setPerformanceMode(updated.memoryMode)
+      .catch(() => setStatus(t("runtimeApplyFailed")));
+  }
+  setStatus(t("settingsSaved"));
+  openPanel("settings");
 }
 
 function renderTabs() {
@@ -185,10 +223,7 @@ $("welcome-search").addEventListener("submit", (event) => {
 });
 
 $("new-tab").addEventListener("click", () => {
-  state.newTab();
-  renderTabs();
-  showActive();
-  address.focus();
+  if (createTab()) address.focus();
 });
 
 $("back").addEventListener("click", () => {
@@ -272,6 +307,201 @@ function createPanelItem(item, kind) {
   return row;
 }
 
+
+function appendSettingsSection(title) {
+  const heading = document.createElement("h3");
+  heading.className = "settings-section-title";
+  heading.textContent = title;
+  panel.append(heading);
+}
+
+function appendSettingRow(title, description, control) {
+  const row = document.createElement("div");
+  row.className = "setting-row";
+  const copy = document.createElement("div");
+  copy.className = "setting-copy";
+  const name = document.createElement("strong");
+  name.textContent = title;
+  const help = document.createElement("small");
+  help.textContent = description;
+  copy.append(name, help);
+  row.append(copy, control);
+  panel.append(row);
+}
+
+function makeSelect(options, current, onChange) {
+  const select = document.createElement("select");
+  select.className = "settings-select";
+  options.forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+  });
+  select.value = current;
+  select.addEventListener("change", () => onChange(select.value));
+  return select;
+}
+
+function makeToggle(current, onChange) {
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.className = "settings-toggle";
+  input.checked = current;
+  input.addEventListener("change", () => onChange(input.checked));
+  return input;
+}
+
+function renderSettingsContent() {
+  const values = preferences.getAll();
+  appendSettingsSection(t("appearance"));
+  appendSettingRow(t("theme"), t("themeHelp"), makeSelect([
+    ["midnight", t("themeDark")], ["graphite", t("themeGraphite")], ["light", t("themeLight")]
+  ], values.theme, (theme) => updatePreferences({ theme })));
+
+  const scale = document.createElement("input");
+  scale.type = "range";
+  scale.min = "90";
+  scale.max = "120";
+  scale.step = "5";
+  scale.value = String(values.fontScale);
+  scale.className = "settings-range";
+  scale.addEventListener("change", () => updatePreferences({ fontScale: Number(scale.value) }));
+  appendSettingRow(t("fontScale"), String(values.fontScale) + "%", scale);
+
+  appendSettingRow(t("compactUI"), t("compactUIHelp"),
+    makeToggle(values.compactUI, (compactUI) => updatePreferences({ compactUI })));
+
+  appendSettingsSection(t("performance"));
+  appendSettingRow(t("memoryMode"), t("memoryModeHelp"), makeSelect([
+    ["low", t("memoryLow")], ["balanced", t("memoryBalanced")], ["performance", t("memoryHigh")]
+  ], values.memoryMode, (memoryMode) => updatePreferences({ memoryMode })));
+
+  appendSettingsSection(t("privacyProtection"));
+  appendSettingRow(t("webrtcProtection"), t("webrtcHelp"),
+    makeToggle(values.protectWebRTC, (protectWebRTC) => updatePreferences({ protectWebRTC })));
+
+  const proxyInput = document.createElement("input");
+  proxyInput.type = "text";
+  proxyInput.id = "proxy-server";
+  proxyInput.className = "proxy-input";
+  proxyInput.placeholder = t("proxyPlaceholder");
+  proxyInput.autocomplete = "off";
+  proxyInput.spellcheck = false;
+  proxyInput.disabled = true;
+
+  const proxyToggle = makeToggle(false, (enabled) => { proxyInput.disabled = !enabled; });
+  const proxyControls = document.createElement("div");
+  proxyControls.className = "proxy-controls";
+  proxyControls.append(proxyToggle, proxyInput);
+  appendSettingRow(t("proxyTitle"), t("proxyHelp"), proxyControls);
+
+  const proxyStatus = document.createElement("p");
+  proxyStatus.className = "settings-status";
+  proxyStatus.textContent = window.veltorRuntime ? t("proxyLoading") : t("desktopOnly");
+  panel.append(proxyStatus);
+
+  const applyProxy = document.createElement("button");
+  applyProxy.type = "button";
+  applyProxy.className = "panel-action settings-wide-action";
+  applyProxy.textContent = t("applyProxy");
+  applyProxy.disabled = !window.veltorRuntime;
+  applyProxy.addEventListener("click", async () => {
+    if (!window.veltorRuntime) return;
+    applyProxy.disabled = true;
+    try {
+      const result = await window.veltorRuntime.setProxy({
+        enabled: proxyToggle.checked,
+        server: proxyInput.value.trim()
+      });
+      proxyStatus.textContent = result.enabled
+        ? t("proxyActive") + " " + result.server
+        : t("proxyDisabled");
+      setStatus(t("settingsSaved"));
+    } catch (error) {
+      proxyStatus.textContent = t("proxyError") + " " + error.message;
+    } finally {
+      applyProxy.disabled = false;
+    }
+  });
+  panel.append(applyProxy);
+
+  if (window.veltorRuntime) {
+    window.veltorRuntime.getProxyState().then((result) => {
+      proxyToggle.checked = result.enabled;
+      proxyInput.value = result.server || "";
+      proxyInput.disabled = !result.enabled;
+      proxyStatus.textContent = result.enabled
+        ? t("proxyActive") + " " + result.server
+        : t("proxyDisabled");
+    }).catch(() => { proxyStatus.textContent = t("runtimeApplyFailed"); });
+  }
+
+  appendSettingsSection(t("cacheSection"));
+  const cacheButton = document.createElement("button");
+  cacheButton.type = "button";
+  cacheButton.className = "panel-action settings-wide-action";
+  cacheButton.textContent = t("clearCacheButton");
+  cacheButton.disabled = !window.veltorRuntime;
+  cacheButton.addEventListener("click", async () => {
+    if (!window.veltorRuntime) return;
+    try {
+      await window.veltorRuntime.clearCache();
+      setStatus(t("cacheCleared"));
+    } catch {
+      setStatus(t("runtimeApplyFailed"));
+    }
+  });
+  panel.append(cacheButton);
+
+  const memoryButton = document.createElement("button");
+  memoryButton.type = "button";
+  memoryButton.className = "panel-action settings-wide-action";
+  memoryButton.textContent = t("readMemory");
+  memoryButton.disabled = !window.veltorRuntime;
+  const memoryStatus = document.createElement("p");
+  memoryStatus.className = "settings-status";
+  memoryButton.addEventListener("click", async () => {
+    if (!window.veltorRuntime) return;
+    try {
+      const result = await window.veltorRuntime.getMemoryInfo();
+      memoryStatus.textContent = t("memoryUsage")
+        .replace("{mb}", String(result.workingSetMB))
+        .replace("{count}", String(result.processCount));
+    } catch {
+      memoryStatus.textContent = t("runtimeApplyFailed");
+    }
+  });
+  panel.append(memoryButton, memoryStatus);
+
+  const version = document.createElement("p");
+  version.className = "settings-status";
+  version.textContent = t("version") + " · " + t("engine");
+  panel.append(version);
+
+  const languageLabel = document.createElement("div");
+  languageLabel.className = "panel-item language-label";
+  languageLabel.textContent = t("chooseLanguage");
+  panel.append(languageLabel);
+
+  const languageChoices = document.createElement("div");
+  languageChoices.className = "settings-language-options";
+  [["ru", "Русский"], ["en", "English"]].forEach(([code, label]) => {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.textContent = label;
+    choice.className = "settings-language-button" + (getLanguage() === code ? " selected" : "");
+    choice.addEventListener("click", () => {
+      setLanguage(code);
+      renderTabs();
+      openPanel("settings");
+      setStatus(t("languageChanged"));
+    });
+    languageChoices.append(choice);
+  });
+  panel.append(languageChoices);
+}
+
 function openPanel(kind) {
   panel.hidden = false;
   panel.replaceChildren();
@@ -295,39 +525,7 @@ function openPanel(kind) {
   panel.append(header);
 
   if (kind === "settings") {
-    [
-      t("version"),
-      t("engine"),
-      t("scripts"),
-      t("network"),
-      t("privacy")
-    ].forEach((value) => {
-      const row = document.createElement("div");
-      row.className = "panel-item";
-      row.textContent = value;
-      panel.append(row);
-    });
-
-    const languageLabel = document.createElement("div");
-    languageLabel.className = "panel-item language-label";
-    languageLabel.textContent = t("chooseLanguage");
-    panel.append(languageLabel);
-
-    const languageChoices = document.createElement("div");
-    languageChoices.className = "settings-language-options";
-    [["ru", "Русский"], ["en", "English"]].forEach(([code, label]) => {
-      const choice = document.createElement("button");
-      choice.type = "button";
-      choice.textContent = label;
-      choice.className = "settings-language-button" + (getLanguage() === code ? " selected" : "");
-      choice.addEventListener("click", () => {
-        setLanguage(code);
-        openPanel("settings");
-        setStatus(t("languageChanged"));
-      });
-      languageChoices.append(choice);
-    });
-    panel.append(languageChoices);
+    renderSettingsContent();
     return;
   }
 
@@ -369,9 +567,7 @@ document.addEventListener("keydown", (event) => {
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "t") {
     event.preventDefault();
-    state.newTab();
-    renderTabs();
-    showActive();
+    createTab();
   }
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "w") {
@@ -389,6 +585,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 state.newTab();
+applyPreferences();
 renderTabs();
 showActive();
 applyTranslations();
@@ -415,4 +612,11 @@ $("language-continue").addEventListener("click", () => {
 if (getLanguage()) setLanguage(getLanguage());
 else {
   document.querySelector('[data-language-choice="ru"]')?.classList.add("selected");
+}
+
+if (window.veltorRuntime) {
+  window.veltorRuntime.setWebRTCProtection(preferences.get("protectWebRTC"))
+    .catch(() => setStatus(t("runtimeApplyFailed")));
+  window.veltorRuntime.setPerformanceMode(preferences.get("memoryMode"))
+    .catch(() => setStatus(t("runtimeApplyFailed")));
 }
