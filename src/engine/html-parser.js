@@ -4,7 +4,7 @@ const VOID_TAGS = new Set([
 ]);
 
 const ENTITIES = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\\u00a0"
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0"
 };
 
 const IMPLICIT_CLOSE = {
@@ -19,13 +19,13 @@ const IMPLICIT_CLOSE = {
 };
 
 function decodeEntities(value) {
-  return value.replace(/&(#x[\\da-f]+|#\\d+|[a-z]+);/gi, (match, code) => {
+  return value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, code) => {
     if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? match;
 
     const hex = code[1].toLowerCase() === "x";
     const number = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
     if (!Number.isFinite(number) || number <= 0 || number > 0x10ffff ||
-        (number >= 0xd800 && number <= 0xdfff)) return "\\ufffd";
+        (number >= 0xd800 && number <= 0xdfff)) return "\ufffd";
 
     return String.fromCodePoint(number);
   });
@@ -33,7 +33,7 @@ function decodeEntities(value) {
 
 function parseAttributes(source) {
   const attributes = Object.create(null);
-  const pattern = /([^\\s=/>]+)(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+)))?/g;
+  const pattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
   let match;
 
   while ((match = pattern.exec(source))) {
