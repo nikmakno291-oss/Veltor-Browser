@@ -102,3 +102,7 @@ test("HTML parser rejects documents with too many generated nodes", () => {
   const manyNodes = "<i></i>".repeat(100001);
   assert.throws(() => parseHTML(manyNodes), /too many nodes/);
 });
+
+test("HTML parser rejects pathological token streams without building a huge token array", () => {
+  assert.throws(() => parseHTML("<".repeat(250001)), /too many tokens/);
+});
