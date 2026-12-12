@@ -28,7 +28,17 @@ function normalizePageRequest(rawUrl, maxBytes) {
   return { url: url.href, maxBytes };
 }
 
-async function readLimitedText(response, maxBytes) {
+function decodePageText(bytes, contentType) {
+  const charsetMatch = String(contentType || "").match(/\\bcharset\\s*=\\s*["']?([^;"'\\s]+)/i);
+  const charset = charsetMatch?.[1] || "utf-8";
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch {
+    return decodePageText(bytes, contentType);
+  }
+}
+
+async function readLimitedText(response, maxBytes, contentType) {
   const declaredLength = Number(response.headers.get("content-length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     throw new Error("The page exceeds the selected memory limit.");
@@ -67,7 +77,7 @@ async function readLimitedText(response, maxBytes) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder("utf-8").decode(bytes);
+  return decodePageText(bytes, contentType);
 }
 
 async function fetchPage(net, rawUrl, maxBytes, options = {}) {
@@ -135,7 +145,7 @@ async function fetchPage(net, rawUrl, maxBytes, options = {}) {
     };
   }
 
-  const text = await readLimitedText(response, request.maxBytes);
+  const text = await readLimitedText(response, request.maxBytes, contentType);
   return {
     ok: true,
     status: response.status,
