@@ -75,6 +75,12 @@ test("HTML parser extracts title and decodes common entities", () => {
   assert.equal(tree.children[1].children[0].text, "2 < 3");
 });
 
+test("HTML tokenizer keeps greater-than characters inside quoted attributes", () => {
+  const tree = parseHTML('<p title="a > b">2 < 3 &gt; 1</p>');
+  assert.equal(tree.children[0].attributes.title, "a > b");
+  assert.equal(tree.children[0].children.map((node) => node.text || "").join(""), "2 < 3 > 1");
+});
+
 test("CSS parser applies allowed declarations and rejects URL values", () => {
   const tree = parseHTML('<div class="card">Hello</div>');
   const rules = parseCSS(
