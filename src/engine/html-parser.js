@@ -1,6 +1,9 @@
 const MAX_TREE_DEPTH = 256;
 const MAX_TREE_NODES = 20000;
 const MAX_TOKEN_COUNT = 250000;
+const MAX_ATTRIBUTES_PER_TAG = 128;
+const MAX_ATTRIBUTE_NAME_LENGTH = 128;
+const MAX_ATTRIBUTE_VALUE_LENGTH = 8192;
 
 function findTagEnd(input, start) {
   let quote = "";
@@ -102,11 +105,15 @@ function parseAttributes(source) {
   const pattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
   let match;
 
-  while ((match = pattern.exec(source))) {
+  let count = 0;
+  while ((match = pattern.exec(source)) && count < MAX_ATTRIBUTES_PER_TAG) {
     const name = match[1].toLowerCase();
-    if (!(name in attributes)) {
-      attributes[name] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? "");
-    }
+    const value = match[2] ?? match[3] ?? match[4] ?? "";
+    if (name.length > MAX_ATTRIBUTE_NAME_LENGTH ||
+        value.length > MAX_ATTRIBUTE_VALUE_LENGTH ||
+        Object.prototype.hasOwnProperty.call(attributes, name)) continue;
+    attributes[name] = decodeEntities(value);
+    count += 1;
   }
 
   return attributes;
