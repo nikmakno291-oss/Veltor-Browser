@@ -42,6 +42,17 @@ test("marks large source documents as partially scanned", () => {
   assert.ok(report.findings.some((item) => item.code === "scan-truncated"));
 });
 
+test("URL-only preflight still flags known-brand lookalikes", () => {
+  const report = scanPageSource("", "https://youtube-login.example/");
+  assert.equal(report.status, "danger");
+  assert.ok(report.findings.some((item) => item.code === "lookalike-domain"));
+});
+
+test("URL-only scan does not claim a normal domain is clean", () => {
+  const report = scanPageSource("", "https://example.com/");
+  assert.equal(report.status, "unknown");
+});
+
 test("invalid addresses return an unknown scan status", () => {
   assert.equal(scanPageSource("<p>x</p>", "not a url").status, "unknown");
 });
