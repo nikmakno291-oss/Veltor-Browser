@@ -27,7 +27,7 @@ These RAM and display values are practical estimates, not results of a completed
 
 - 32-bit Windows and ARM64 Windows installers are not currently built.
 - macOS and Linux installers are not currently configured.
-- The current Veltor page renderer is experimental: the desktop build fetches HTTP/HTTPS pages through Electron's main-process network API, while the browser preview fallback is subject to CORS. Website JavaScript, login sessions, form submission and full Chrome/Firefox compatibility are not implemented.
+- The Windows desktop build renders websites with the Chromium runtime bundled with Electron. Website JavaScript, CSS, forms and persistent site sessions are handled by Chromium. Chrome extensions, DRM and some proprietary media codecs are not guaranteed; camera, microphone, geolocation and notification permissions are denied by default. The non-desktop browser preview still uses the limited legacy renderer and may be subject to CORS.
 - The project has not yet completed compatibility testing across a range of physical PCs.
 
 ## How to verify a PC
