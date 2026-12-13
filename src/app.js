@@ -791,6 +791,8 @@ function handleUpdateEvent(payload) {
   if (!ui) return;
 
   ui.checkButton.disabled = false;
+  ui.downloadButton.disabled = false;
+  ui.installButton.disabled = false;
   ui.downloadButton.hidden = true;
   ui.installButton.hidden = true;
 
@@ -976,7 +978,7 @@ function renderSettingsContent() {
   const updateStatus = document.createElement("p");
   updateStatus.className = "settings-status";
   updateStatus.textContent = window.veltorRuntime?.getAppVersion
-    ? t("updateChecking")
+    ? t("updateReadyToCheck")
     : t("updateUnsupported");
 
   const checkUpdatesButton = document.createElement("button");
