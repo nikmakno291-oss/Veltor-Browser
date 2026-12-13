@@ -706,6 +706,7 @@ ipcMain.handle("veltor:update:download", async (event) => {
   if (updateDownloadActive || updateDownloaded) return { started: false, busy: true };
 
   updateDownloadActive = true;
+  sendUpdateEvent({ status: "download-starting" });
   try {
     await autoUpdater.downloadUpdate();
     return { started: true };
