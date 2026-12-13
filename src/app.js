@@ -489,15 +489,30 @@ function renderQuickLinks() {
     open.type = "button";
     open.className = removable ? "quick-site" : "";
     open.setAttribute("aria-label", title);
-    const icon = document.createElement("b");
-    icon.className = "quick-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = Array.from(title.trim())[0]?.toUpperCase() || "V";
+    const icon = document.createElement("img");
+    icon.className = "quick-site-icon";
+    icon.alt = "";
+    icon.loading = "lazy";
+    icon.decoding = "async";
+    icon.referrerPolicy = "no-referrer";
+    icon.src = new URL("/favicon.ico", url).href;
+
+    const fallback = document.createElement("b");
+    fallback.className = "quick-icon";
+    fallback.setAttribute("aria-hidden", "true");
+    fallback.textContent = Array.from(title.trim())[0]?.toUpperCase() || "V";
+    icon.addEventListener("error", () => {
+      icon.hidden = true;
+      fallback.hidden = false;
+    }, { once: true });
+    fallback.hidden = true;
+
     const label = document.createElement("span");
     label.textContent = title;
-    open.append(icon, label);
-    open.addEventListener("click", () => navigate(url));
+    const openSite = () => navigate(url);
     if (removable) {
+      open.append(icon, fallback, label);
+      open.addEventListener("click", openSite);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "shortcut-remove";
@@ -510,8 +525,8 @@ function renderQuickLinks() {
       });
       tile.append(open, remove);
     } else {
-      tile.append(icon, label);
-      tile.addEventListener("click", () => navigate(url));
+      tile.append(icon, fallback, label);
+      tile.addEventListener("click", openSite);
     }
     grid.append(tile);
   };
