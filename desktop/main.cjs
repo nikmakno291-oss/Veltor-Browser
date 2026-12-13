@@ -162,6 +162,7 @@ function createWebsiteView(tabId) {
     else if (key === "f5") action = "reload";
     if (action) {
       event.preventDefault();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.focus();
       sendWebsiteEvent(tabId, { type: "shortcut", action });
     }
   });
@@ -298,7 +299,10 @@ ipcMain.handle("veltor:website:back", (event, tabId) => {
   const view = websiteViews.get(tabId);
   if (!view || view.webContents.isDestroyed()) return { wentBack: false };
   const wentBack = view.webContents.canGoBack();
-  if (wentBack) view.webContents.goBack();
+  if (wentBack) {
+    view.webContents.goBack();
+    view.webContents.focus();
+  }
   return { wentBack };
 });
 
@@ -307,7 +311,10 @@ ipcMain.handle("veltor:website:forward", (event, tabId) => {
   const view = websiteViews.get(tabId);
   if (!view || view.webContents.isDestroyed()) return { wentForward: false };
   const wentForward = view.webContents.canGoForward();
-  if (wentForward) view.webContents.goForward();
+  if (wentForward) {
+    view.webContents.goForward();
+    view.webContents.focus();
+  }
   return { wentForward };
 });
 
@@ -316,6 +323,7 @@ ipcMain.handle("veltor:website:reload", (event, tabId) => {
   const view = websiteViews.get(tabId);
   if (!view || view.webContents.isDestroyed()) return { reloaded: false };
   view.webContents.reload();
+  view.webContents.focus();
   return { reloaded: true };
 });
 
