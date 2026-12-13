@@ -256,7 +256,8 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
     if (history === "push") tab.push(url);
     tab.title = t("loading");
     tab.document = null;
-    tab.securityReport = null;
+    tab.securityReport = scanPageSource("", url);
+    tab.favicon = "";
     updateVisibleTab(tab, t("loadingUrl") + url);
 
     try {
@@ -1187,15 +1188,17 @@ if (window.veltorRuntime?.onWebsiteEvent) {
       tab.url = payload.url;
       tab.nativeWebsite = true;
       tab.nativeNavigationPending = false;
-      const shouldRecord = tab.pendingRecord !== false;
+      const requestedRecord = tab.pendingRecord;
+      const shouldRecord = requestedRecord === true ||
+        (requestedRecord === null && payload.url !== previousUrl);
       tab.pendingRecord = null;
-      if (shouldRecord && payload.url && tab.lastRecordedURL !== payload.url) {
+      tab.securityReport = scanPageSource("", payload.url);
+      if (shouldRecord && payload.url) {
         storage.addHistory({
           url: payload.url,
           title: tab.title || new URL(payload.url).hostname,
           visitedAt: Date.now()
         });
-        tab.lastRecordedURL = payload.url;
       }
       if (activeTab() === tab) {
         address.value = tab.url;
@@ -1207,8 +1210,7 @@ if (window.veltorRuntime?.onWebsiteEvent) {
 
     if (payload.type === "title" && typeof payload.title === "string" && payload.title) {
       tab.title = payload.title.slice(0, 128);
-      if (activeTab() === tab) renderTabs();
-      else renderTabs();
+      renderTabs();
       return;
     }
 
