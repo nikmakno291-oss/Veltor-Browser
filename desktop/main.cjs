@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, shell, ipcMain, session, dialog, net } = require("electron");
+const { app, BrowserWindow, WebContentsView, shell, ipcMain, session, dialog, net } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const fs = require("node:fs/promises");
@@ -8,6 +8,7 @@ const { execFile } = require("node:child_process");
 const { normalizeProxyServer } = require("./proxy-config.cjs");
 const { interpretDefenderExitCode } = require("./defender-result.cjs");
 const { fetchPage } = require("./page-fetch.cjs");
+const { normalizeWebsiteUrl } = require("./website-policy.cjs");
 
 const DEFAULT_RUNTIME_SETTINGS = {
   proxyEnabled: false,
@@ -20,6 +21,11 @@ let settingsPath = "";
 let mainWindow = null;
 const activePageRequests = new Map();
 const MAX_ACTIVE_PAGE_REQUESTS = 12;
+const websiteViews = new Map();
+let websiteSession = null;
+let activeWebsiteTabId = null;
+let activeWebsiteVisible = false;
+let websiteBounds = { x: 190, y: 112, width: 800, height: 600 };
 
 function isWebUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
@@ -77,24 +83,137 @@ async function saveRuntimeSettings() {
 }
 
 async function applyProxySettings() {
-  if (runtimeSettings.proxyEnabled && runtimeSettings.proxyServer) {
-    await session.defaultSession.setProxy({
-      mode: "fixed_servers",
-      proxyRules: runtimeSettings.proxyServer,
-      proxyBypassRules: "localhost;127.0.0.1;[::1]"
-    });
-  } else {
-    await session.defaultSession.setProxy({ mode: "system" });
-  }
-  await session.defaultSession.closeAllConnections();
+  const targets = [session.defaultSession, websiteSession].filter(Boolean);
+  await Promise.all(targets.map(async (target) => {
+    if (runtimeSettings.proxyEnabled && runtimeSettings.proxyServer) {
+      await target.setProxy({
+        mode: "fixed_servers",
+        proxyRules: runtimeSettings.proxyServer,
+        proxyBypassRules: "localhost;127.0.0.1;[::1]"
+      });
+    } else {
+      await target.setProxy({ mode: "system" });
+    }
+    await target.closeAllConnections();
+  }));
 }
 
 function applyWebRTCProtection(enabled) {
+  const policy = enabled ? "disable_non_proxied_udp" : "default";
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.setWebRTCIPHandlingPolicy(
-      enabled ? "disable_non_proxied_udp" : "default"
-    );
+    mainWindow.webContents.setWebRTCIPHandlingPolicy(policy);
   }
+  for (const view of websiteViews.values()) {
+    if (!view.webContents.isDestroyed()) {
+      view.webContents.setWebRTCIPHandlingPolicy(policy);
+    }
+  }
+}
+
+function sendWebsiteEvent(tabId, payload) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send("veltor:website:event", { tabId, ...payload });
+  }
+}
+
+function setActiveWebsiteView(tabId, visible) {
+  activeWebsiteTabId = Number.isSafeInteger(tabId) && tabId > 0 ? tabId : null;
+  activeWebsiteVisible = visible === true && activeWebsiteTabId !== null;
+
+  for (const [id, view] of websiteViews) {
+    const isActive = id === activeWebsiteTabId && activeWebsiteVisible;
+    view.setVisible(isActive);
+    if (isActive && websiteBounds.width > 0 && websiteBounds.height > 0) {
+      view.setBounds(websiteBounds);
+    }
+  }
+}
+
+function createWebsiteView(tabId) {
+  if (!websiteSession) throw new Error("Website session is not initialized.");
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error("Veltor window is not available.");
+
+  const view = new WebContentsView({
+    webPreferences: {
+      session: websiteSession,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      autoplayPolicy: "document-user-activation-required"
+    }
+  });
+
+  const contents = view.webContents;
+  contents.setBackgroundThrottling(true);
+  contents.setWindowOpenHandler(({ url }) => {
+    const safeUrl = normalizeWebsiteUrl(url);
+    if (safeUrl) sendWebsiteEvent(tabId, { type: "new-tab", url: safeUrl });
+    return { action: "deny" };
+  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.on("will-navigate", (event, targetUrl) => {
+    if (!normalizeWebsiteUrl(targetUrl)) {
+      event.preventDefault();
+      sendWebsiteEvent(tabId, { type: "blocked-navigation" });
+    }
+  });
+  contents.on("will-redirect", (event, targetUrl) => {
+    if (!normalizeWebsiteUrl(targetUrl)) {
+      event.preventDefault();
+      sendWebsiteEvent(tabId, { type: "blocked-navigation" });
+    }
+  });
+  contents.on("did-navigate", (_event, url) => {
+    sendWebsiteEvent(tabId, { type: "navigate", url });
+  });
+  contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
+    if (isMainFrame) sendWebsiteEvent(tabId, { type: "navigate", url, inPage: true });
+  });
+  contents.on("page-title-updated", (_event, title) => {
+    sendWebsiteEvent(tabId, { type: "title", title: String(title || "").slice(0, 256) });
+  });
+  contents.on("page-favicon-updated", (_event, favicons) => {
+    const favicon = Array.isArray(favicons)
+      ? favicons.find((value) => typeof value === "string" && value.startsWith("https://"))
+      : null;
+    if (favicon) sendWebsiteEvent(tabId, { type: "favicon", favicon });
+  });
+  contents.on("did-start-loading", () => sendWebsiteEvent(tabId, { type: "loading", loading: true }));
+  contents.on("did-stop-loading", () => sendWebsiteEvent(tabId, { type: "loading", loading: false }));
+  contents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (isMainFrame && errorCode !== -3) {
+      sendWebsiteEvent(tabId, {
+        type: "load-error",
+        errorCode,
+        errorDescription: String(errorDescription || "Website could not be loaded").slice(0, 300),
+        url: normalizeWebsiteUrl(validatedURL) || ""
+      });
+    }
+  });
+  contents.on("render-process-gone", (_event, details) => {
+    sendWebsiteEvent(tabId, {
+      type: "process-error",
+      reason: String(details?.reason || "unknown").slice(0, 80)
+    });
+  });
+
+  mainWindow.contentView.addChildView(view);
+  view.setVisible(false);
+  if (websiteBounds.width > 0 && websiteBounds.height > 0) view.setBounds(websiteBounds);
+  contents.setWebRTCIPHandlingPolicy(runtimeSettings.protectWebRTC
+    ? "disable_non_proxied_udp"
+    : "default");
+  websiteViews.set(tabId, view);
+  setActiveWebsiteView(activeWebsiteTabId, activeWebsiteVisible);
+  return view;
+}
+
+function getWebsiteView(tabId) {
+  if (!Number.isSafeInteger(tabId) || tabId < 1) throw new Error("Invalid website tab identifier.");
+  return websiteViews.get(tabId) || createWebsiteView(tabId);
 }
 
 function createWindow() {
@@ -133,10 +252,99 @@ function createWindow() {
   mainWindow.on("closed", () => {
     for (const controller of activePageRequests.values()) controller.abort();
     activePageRequests.clear();
+    for (const view of websiteViews.values()) {
+      if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false });
+    }
+    websiteViews.clear();
+    activeWebsiteTabId = null;
+    activeWebsiteVisible = false;
     mainWindow = null;
   });
   mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
 }
+
+ipcMain.handle("veltor:website:navigate", async (event, options = {}) => {
+  assertTrustedSender(event);
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error("Invalid website navigation request.");
+  }
+  const url = normalizeWebsiteUrl(options.url);
+  if (!url) throw new Error("Only valid HTTP and HTTPS website addresses can be opened.");
+  const view = getWebsiteView(options.tabId);
+  await view.webContents.loadURL(url);
+  return { url: view.webContents.getURL(), title: view.webContents.getTitle() };
+});
+
+ipcMain.handle("veltor:website:back", (event, tabId) => {
+  assertTrustedSender(event);
+  const view = websiteViews.get(tabId);
+  if (!view || view.webContents.isDestroyed()) return { wentBack: false };
+  const wentBack = view.webContents.canGoBack();
+  if (wentBack) view.webContents.goBack();
+  return { wentBack };
+});
+
+ipcMain.handle("veltor:website:forward", (event, tabId) => {
+  assertTrustedSender(event);
+  const view = websiteViews.get(tabId);
+  if (!view || view.webContents.isDestroyed()) return { wentForward: false };
+  const wentForward = view.webContents.canGoForward();
+  if (wentForward) view.webContents.goForward();
+  return { wentForward };
+});
+
+ipcMain.handle("veltor:website:reload", (event, tabId) => {
+  assertTrustedSender(event);
+  const view = websiteViews.get(tabId);
+  if (!view || view.webContents.isDestroyed()) return { reloaded: false };
+  view.webContents.reload();
+  return { reloaded: true };
+});
+
+ipcMain.handle("veltor:website:activate", (event, options = {}) => {
+  assertTrustedSender(event);
+  const tabId = options?.tabId === null ? null : options?.tabId;
+  if (tabId !== null && (!Number.isSafeInteger(tabId) || tabId < 1)) {
+    throw new Error("Invalid active website tab.");
+  }
+  setActiveWebsiteView(tabId, options?.visible === true);
+  return { active: activeWebsiteTabId, visible: activeWebsiteVisible };
+});
+
+ipcMain.handle("veltor:website:bounds", (event, bounds = {}) => {
+  assertTrustedSender(event);
+  if (!mainWindow || mainWindow.isDestroyed()) return { updated: false };
+  const values = ["x", "y", "width", "height"].map((key) => Number(bounds[key]));
+  if (!values.every(Number.isFinite)) throw new Error("Invalid website view bounds.");
+  const [x, y, width, height] = values.map(Math.round);
+  const size = mainWindow.getContentSize();
+  websiteBounds = {
+    x: Math.max(0, Math.min(size[0], x)),
+    y: Math.max(0, Math.min(size[1], y)),
+    width: Math.max(0, Math.min(size[0], width)),
+    height: Math.max(0, Math.min(size[1], height))
+  };
+  for (const view of websiteViews.values()) {
+    if (websiteBounds.width > 0 && websiteBounds.height > 0) view.setBounds(websiteBounds);
+    else view.setVisible(false);
+  }
+  setActiveWebsiteView(activeWebsiteTabId, activeWebsiteVisible);
+  return { updated: true };
+});
+
+ipcMain.handle("veltor:website:close-tab", (event, tabId) => {
+  assertTrustedSender(event);
+  const view = websiteViews.get(tabId);
+  if (!view) return { closed: false };
+  websiteViews.delete(tabId);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.contentView.removeChildView(view);
+  if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false });
+  if (activeWebsiteTabId === tabId) {
+    activeWebsiteTabId = null;
+    activeWebsiteVisible = false;
+  }
+  return { closed: true };
+});
 
 ipcMain.handle("veltor:page:fetch", async (event, options = {}) => {
   assertTrustedSender(event);
@@ -236,12 +444,19 @@ ipcMain.handle("veltor:performance:set", (event, mode) => {
     mainWindow.webContents.setBackgroundThrottling(true);
     mainWindow.webContents.setImageAnimationPolicy(safeMode === "low" ? "noAnimation" : "animate");
   }
+  for (const view of websiteViews.values()) {
+    if (!view.webContents.isDestroyed()) {
+      view.webContents.setBackgroundThrottling(true);
+      view.webContents.setImageAnimationPolicy(safeMode === "low" ? "noAnimation" : "animate");
+    }
+  }
   return { mode: safeMode };
 });
 
 ipcMain.handle("veltor:cache:clear", async (event) => {
   assertTrustedSender(event);
   await session.defaultSession.clearCache();
+  if (websiteSession) await websiteSession.clearCache();
   return { cleared: true };
 });
 
@@ -361,6 +576,11 @@ app.whenReady().then(async () => {
     callback(false);
   });
   session.defaultSession.setPermissionCheckHandler(() => false);
+  websiteSession = session.fromPartition("persist:veltor-websites");
+  websiteSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+  websiteSession.setPermissionCheckHandler(() => false);
   await loadRuntimeSettings();
   try {
     await applyProxySettings();
