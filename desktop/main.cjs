@@ -9,6 +9,7 @@ const { normalizeProxyServer } = require("./proxy-config.cjs");
 const { interpretDefenderExitCode } = require("./defender-result.cjs");
 const { fetchPage } = require("./page-fetch.cjs");
 const { normalizeWebsiteUrl } = require("./website-policy.cjs");
+const { autoUpdater } = require("electron-updater");
 
 const DEFAULT_RUNTIME_SETTINGS = {
   proxyEnabled: false,
@@ -26,6 +27,77 @@ let websiteSession = null;
 let activeWebsiteTabId = null;
 let activeWebsiteVisible = false;
 let websiteBounds = { x: 190, y: 112, width: 800, height: 600 };
+let updateAvailable = false;
+let updateDownloaded = false;
+let updateCheckActive = false;
+let updateDownloadActive = false;
+
+autoUpdater.autoDownload = false;
+autoUpdater.autoInstallOnAppQuit = false;
+autoUpdater.allowPrerelease = true;
+autoUpdater.allowDowngrade = false;
+autoUpdater.logger = console;
+
+function sendUpdateEvent(payload) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send("veltor:update:event", payload);
+  }
+}
+
+autoUpdater.on("checking-for-update", () => {
+  updateCheckActive = true;
+  sendUpdateEvent({ status: "checking" });
+});
+
+autoUpdater.on("update-available", (info) => {
+  updateAvailable = true;
+  updateDownloaded = false;
+  updateDownloadActive = false;
+  updateCheckActive = false;
+  sendUpdateEvent({
+    status: "available",
+    version: String(info?.version || "").slice(0, 64)
+  });
+});
+
+autoUpdater.on("update-not-available", (info) => {
+  updateAvailable = false;
+  updateDownloaded = false;
+  updateDownloadActive = false;
+  updateCheckActive = false;
+  sendUpdateEvent({
+    status: "not-available",
+    version: String(info?.version || app.getVersion()).slice(0, 64)
+  });
+});
+
+autoUpdater.on("download-progress", (progress) => {
+  const percent = Number(progress?.percent);
+  sendUpdateEvent({
+    status: "progress",
+    percent: Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
+    transferred: Number.isFinite(progress?.transferred) ? progress.transferred : 0,
+    total: Number.isFinite(progress?.total) ? progress.total : 0,
+    bytesPerSecond: Number.isFinite(progress?.bytesPerSecond) ? progress.bytesPerSecond : 0
+  });
+});
+
+autoUpdater.on("update-downloaded", (info) => {
+  updateAvailable = true;
+  updateDownloaded = true;
+  updateDownloadActive = false;
+  sendUpdateEvent({
+    status: "downloaded",
+    version: String(info?.version || "").slice(0, 64)
+  });
+});
+
+autoUpdater.on("error", (error) => {
+  updateCheckActive = false;
+  updateDownloadActive = false;
+  const message = String(error?.message || "Unknown updater error").slice(0, 500);
+  sendUpdateEvent({ status: "error", message });
+});
 
 function isWebUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
@@ -593,6 +665,63 @@ ipcMain.handle("veltor:security:scan-file", async (event) => {
       ? "The scan needs review. Open Windows Security → Protection history."
       : "The scan process completed. Review Windows Security for details."
   };
+});
+
+ipcMain.handle("veltor:update:version", (event) => {
+  assertTrustedSender(event);
+  return {
+    version: app.getVersion(),
+    supported: app.isPackaged && process.platform === "win32" && process.arch === "x64"
+  };
+});
+
+ipcMain.handle("veltor:update:check", async (event) => {
+  assertTrustedSender(event);
+  if (!app.isPackaged || process.platform !== "win32" || process.arch !== "x64") {
+    return { supported: false, version: app.getVersion() };
+  }
+  if (updateCheckActive || updateDownloadActive) {
+    return { started: false, busy: true };
+  }
+
+  updateCheckActive = true;
+  try {
+    await autoUpdater.checkForUpdates();
+    return { started: true };
+  } catch (error) {
+    updateCheckActive = false;
+    const message = String(error?.message || "Update check failed").slice(0, 500);
+    sendUpdateEvent({ status: "error", message });
+    throw new Error(message);
+  }
+});
+
+ipcMain.handle("veltor:update:download", async (event) => {
+  assertTrustedSender(event);
+  if (!app.isPackaged || process.platform !== "win32" || process.arch !== "x64") {
+    throw new Error("Automatic updates are supported only in the installed Windows x64 app.");
+  }
+  if (!updateAvailable) throw new Error("Check for an update before downloading.");
+  if (updateDownloadActive || updateDownloaded) return { started: false, busy: true };
+
+  updateDownloadActive = true;
+  try {
+    await autoUpdater.downloadUpdate();
+    return { started: true };
+  } catch (error) {
+    updateDownloadActive = false;
+    const message = String(error?.message || "Update download failed").slice(0, 500);
+    sendUpdateEvent({ status: "error", message });
+    throw new Error(message);
+  }
+});
+
+ipcMain.handle("veltor:update:install", (event) => {
+  assertTrustedSender(event);
+  if (!updateDownloaded) throw new Error("The update has not finished downloading.");
+  sendUpdateEvent({ status: "installing" });
+  autoUpdater.quitAndInstall(false, true);
+  return { started: true };
 });
 
 ipcMain.handle("veltor:memory:get", (event) => {
