@@ -530,6 +530,7 @@ $("home").addEventListener("click", () => {
   tab.title = t("newTab");
   tab.document = null;
   tab.securityReport = null;
+  window.veltorRuntime?.closeWebsiteTab(tab.id).catch(() => {});
   tab.nativeWebsite = false;
   tab.nativeNavigationPending = false;
   tab.pendingRecord = null;
