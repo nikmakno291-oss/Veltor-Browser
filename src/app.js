@@ -1243,9 +1243,27 @@ if (window.veltorRuntime?.onWebsiteEvent) {
       setStatus("Veltor заблокировал неподдерживаемый протокол адреса.");
     }
 
+    if (payload.type === "shortcut") {
+      if (payload.action === "focus-address") {
+        address.focus();
+        address.select();
+      } else if (payload.action === "new-tab") {
+        createTab();
+        address.focus();
+      } else if (payload.action === "close-tab") {
+        closeTab(activeTab());
+      } else if (payload.action === "reload") {
+        reloadActive();
+      } else if (payload.action === "back") {
+        goBack();
+      } else if (payload.action === "forward") {
+        goForward();
+      }
+      return;
+    }
+
     if (payload.type === "new-tab" && typeof payload.url === "string") {
-      createTab();
-      void navigate(payload.url);
+      if (createTab()) void navigate(payload.url);
     }
   });
 }
