@@ -34,6 +34,7 @@ let updateDownloadActive = false;
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = false;
+autoUpdater.crossOriginHeaders = () => [];
 // The app version itself is a prerelease, so electron-updater detects that channel automatically.
 autoUpdater.allowDowngrade = false;
 autoUpdater.logger = console;
