@@ -36,3 +36,10 @@ These RAM and display values are practical estimates, not results of a completed
 2. Check that the CPU supports x64.
 3. Check available RAM and free disk space.
 4. Use the latest successful Windows build from GitHub Actions as the packaging check; a successful build does not replace testing on the target PC.
+
+
+## In-app updates
+
+- The update checker is available only in the installed Windows x64 build.
+- Updates are distributed through public GitHub prereleases. The app checks, downloads and installs only after the user chooses the corresponding buttons in Settings.
+- The first build containing the updater is 0.4.8 Preview. Users of earlier 0.4.7 builds must install 0.4.8 manually once; subsequent versions can be installed from Settings.
