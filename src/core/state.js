@@ -15,7 +15,6 @@ export class TabState {
     this.nativeWebsite = false;
     this.nativeNavigationPending = false;
     this.pendingRecord = null;
-    this.lastRecordedURL = "";
     this.favicon = "";
   }
 
