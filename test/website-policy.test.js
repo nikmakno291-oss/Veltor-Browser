@@ -1,7 +1,10 @@
 "use strict";
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
 const { normalizeWebsiteUrl } = require("../desktop/website-policy.cjs");
 
 test("accepts ordinary HTTP and HTTPS website addresses", () => {
