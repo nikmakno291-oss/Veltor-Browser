@@ -289,6 +289,7 @@ ipcMain.handle("veltor:website:navigate", async (event, options = {}) => {
   if (!url) throw new Error("Only valid HTTP and HTTPS website addresses can be opened.");
   const view = getWebsiteView(options.tabId);
   await view.webContents.loadURL(url);
+  view.webContents.focus();
   return { url: view.webContents.getURL(), title: view.webContents.getTitle() };
 });
 
@@ -335,11 +336,13 @@ ipcMain.handle("veltor:website:bounds", (event, bounds = {}) => {
   if (!values.every(Number.isFinite)) throw new Error("Invalid website view bounds.");
   const [x, y, width, height] = values.map(Math.round);
   const size = mainWindow.getContentSize();
+  const safeX = Math.max(0, Math.min(size[0], x));
+  const safeY = Math.max(0, Math.min(size[1], y));
   websiteBounds = {
-    x: Math.max(0, Math.min(size[0], x)),
-    y: Math.max(0, Math.min(size[1], y)),
-    width: Math.max(0, Math.min(size[0], width)),
-    height: Math.max(0, Math.min(size[1], height))
+    x: safeX,
+    y: safeY,
+    width: Math.max(0, Math.min(size[0] - safeX, width)),
+    height: Math.max(0, Math.min(size[1] - safeY, height))
   };
   for (const view of websiteViews.values()) {
     if (websiteBounds.width > 0 && websiteBounds.height > 0) view.setBounds(websiteBounds);
