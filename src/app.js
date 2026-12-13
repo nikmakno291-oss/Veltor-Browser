@@ -784,9 +784,11 @@ function makeToggle(current, onChange) {
 }
 
 let updatePanelElements = null;
+let lastUpdateEvent = { status: "idle" };
 
 function handleUpdateEvent(payload) {
   if (!payload || typeof payload.status !== "string") return;
+  lastUpdateEvent = payload;
   const ui = updatePanelElements;
   if (!ui) return;
 
@@ -808,6 +810,12 @@ function handleUpdateEvent(payload) {
       break;
     case "not-available":
       ui.status.textContent = t("updateNotAvailable");
+      break;
+    case "download-starting":
+      ui.status.textContent = t("updateDownloadStarting");
+      ui.checkButton.disabled = true;
+      ui.downloadButton.hidden = false;
+      ui.downloadButton.disabled = true;
       break;
     case "progress": {
       const percent = Number.isFinite(payload.percent)
@@ -1005,6 +1013,7 @@ function renderSettingsContent() {
     downloadButton: downloadUpdateButton,
     installButton: installUpdateButton
   };
+  if (lastUpdateEvent.status !== "idle") handleUpdateEvent(lastUpdateEvent);
 
   checkUpdatesButton.addEventListener("click", async () => {
     if (!window.veltorRuntime?.checkForUpdates) return;
@@ -1020,9 +1029,7 @@ function renderSettingsContent() {
 
   downloadUpdateButton.addEventListener("click", async () => {
     if (!window.veltorRuntime?.downloadUpdate) return;
-    downloadUpdateButton.disabled = true;
-    checkUpdatesButton.disabled = true;
-    updateStatus.textContent = t("updateChecking");
+    handleUpdateEvent({ status: "download-starting" });
     try {
       await window.veltorRuntime.downloadUpdate();
     } catch (error) {
