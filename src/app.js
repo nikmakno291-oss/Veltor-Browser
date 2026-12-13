@@ -783,6 +783,67 @@ function makeToggle(current, onChange) {
   return input;
 }
 
+let updatePanelElements = null;
+
+function handleUpdateEvent(payload) {
+  if (!payload || typeof payload.status !== "string") return;
+  const ui = updatePanelElements;
+  if (!ui) return;
+
+  ui.checkButton.disabled = false;
+  ui.downloadButton.hidden = true;
+  ui.installButton.hidden = true;
+
+  switch (payload.status) {
+    case "checking":
+      ui.status.textContent = t("updateChecking");
+      ui.checkButton.disabled = true;
+      break;
+    case "available":
+      ui.status.textContent = t("updateAvailable")
+        .replace("{version}", String(payload.version || "—"));
+      ui.downloadButton.hidden = false;
+      break;
+    case "not-available":
+      ui.status.textContent = t("updateNotAvailable");
+      break;
+    case "progress": {
+      const percent = Number.isFinite(payload.percent)
+        ? Math.max(0, Math.min(100, payload.percent))
+        : 0;
+      ui.status.textContent = t("updateDownloading")
+        .replace("{percent}", percent.toFixed(1));
+      ui.checkButton.disabled = true;
+      ui.downloadButton.hidden = false;
+      ui.downloadButton.disabled = true;
+      break;
+    }
+    case "downloaded":
+      ui.status.textContent = t("updateDownloaded")
+        .replace("{version}", String(payload.version || "—"));
+      ui.installButton.hidden = false;
+      ui.downloadButton.hidden = true;
+      break;
+    case "installing":
+      ui.status.textContent = t("updateInstalling");
+      ui.checkButton.disabled = true;
+      ui.installButton.disabled = true;
+      break;
+    case "unsupported":
+      ui.status.textContent = t("updateUnsupported");
+      ui.checkButton.disabled = true;
+      break;
+    case "error":
+      ui.status.textContent = t("updateError")
+        .replace("{message}", String(payload.message || "Unknown error").slice(0, 350));
+      break;
+    default:
+      break;
+  }
+}
+
+window.veltorRuntime?.onUpdateEvent?.(handleUpdateEvent);
+
 function renderSettingsContent() {
   const values = preferences.getAll();
   appendSettingsSection(t("appearance"));
@@ -904,6 +965,100 @@ function renderSettingsContent() {
     }
   });
   panel.append(memoryButton, memoryStatus);
+
+  appendSettingsSection(t("updates"));
+  const updateSection = document.createElement("section");
+  updateSection.className = "tool-card";
+  const updateVersion = document.createElement("p");
+  updateVersion.className = "settings-status";
+  updateVersion.textContent = t("updateCurrentVersion").replace("{version}", "—");
+
+  const updateStatus = document.createElement("p");
+  updateStatus.className = "settings-status";
+  updateStatus.textContent = window.veltorRuntime?.getAppVersion
+    ? t("updateChecking")
+    : t("updateUnsupported");
+
+  const checkUpdatesButton = document.createElement("button");
+  checkUpdatesButton.type = "button";
+  checkUpdatesButton.className = "panel-action settings-wide-action";
+  checkUpdatesButton.textContent = t("updateCheckButton");
+  checkUpdatesButton.disabled = !window.veltorRuntime?.checkForUpdates;
+
+  const downloadUpdateButton = document.createElement("button");
+  downloadUpdateButton.type = "button";
+  downloadUpdateButton.className = "panel-action settings-wide-action";
+  downloadUpdateButton.textContent = t("updateDownloadButton");
+  downloadUpdateButton.hidden = true;
+
+  const installUpdateButton = document.createElement("button");
+  installUpdateButton.type = "button";
+  installUpdateButton.className = "panel-action settings-wide-action";
+  installUpdateButton.textContent = t("updateInstallButton");
+  installUpdateButton.hidden = true;
+
+  updatePanelElements = {
+    status: updateStatus,
+    checkButton: checkUpdatesButton,
+    downloadButton: downloadUpdateButton,
+    installButton: installUpdateButton
+  };
+
+  checkUpdatesButton.addEventListener("click", async () => {
+    if (!window.veltorRuntime?.checkForUpdates) return;
+    handleUpdateEvent({ status: "checking" });
+    try {
+      const result = await window.veltorRuntime.checkForUpdates();
+      if (result?.supported === false) handleUpdateEvent({ status: "unsupported" });
+      else if (result?.busy) updateStatus.textContent = t("updateChecking");
+    } catch (error) {
+      handleUpdateEvent({ status: "error", message: error.message });
+    }
+  });
+
+  downloadUpdateButton.addEventListener("click", async () => {
+    if (!window.veltorRuntime?.downloadUpdate) return;
+    downloadUpdateButton.disabled = true;
+    checkUpdatesButton.disabled = true;
+    updateStatus.textContent = t("updateChecking");
+    try {
+      await window.veltorRuntime.downloadUpdate();
+    } catch (error) {
+      handleUpdateEvent({ status: "error", message: error.message });
+    }
+  });
+
+  installUpdateButton.addEventListener("click", async () => {
+    if (!window.veltorRuntime?.installUpdate) return;
+    installUpdateButton.disabled = true;
+    try {
+      await window.veltorRuntime.installUpdate();
+    } catch (error) {
+      handleUpdateEvent({ status: "error", message: error.message });
+    }
+  });
+
+  updateSection.append(
+    updateVersion,
+    checkUpdatesButton,
+    downloadUpdateButton,
+    installUpdateButton,
+    updateStatus
+  );
+  panel.append(updateSection);
+
+  if (window.veltorRuntime?.getAppVersion) {
+    window.veltorRuntime.getAppVersion().then((info) => {
+      updateVersion.textContent = t("updateCurrentVersion")
+        .replace("{version}", String(info?.version || "—"));
+      if (!info?.supported) {
+        handleUpdateEvent({ status: "unsupported" });
+      }
+    }).catch(() => {
+      updateStatus.textContent = t("updateUnsupported");
+      checkUpdatesButton.disabled = true;
+    });
+  }
 
   const version = document.createElement("p");
   version.className = "settings-status";
