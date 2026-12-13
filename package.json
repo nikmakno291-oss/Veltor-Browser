@@ -1,6 +1,6 @@
 {
   "name": "veltor-browser",
-  "version": "0.4.7-preview",
+  "version": "0.4.8-preview",
   "private": true,
   "type": "module",
   "main": "desktop/main.cjs",
@@ -43,9 +43,20 @@
       "createStartMenuShortcut": true
     },
     "asar": true,
-    "compression": "maximum"
+    "compression": "maximum",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nikmakno291-oss",
+        "repo": "Veltor-Browser",
+        "releaseType": "prerelease"
+      }
+    ]
   },
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
   }
 }
