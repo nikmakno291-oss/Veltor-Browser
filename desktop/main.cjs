@@ -326,6 +326,14 @@ ipcMain.handle("veltor:website:activate", (event, options = {}) => {
     throw new Error("Invalid active website tab.");
   }
   setActiveWebsiteView(tabId, options?.visible === true);
+  const activeView = activeWebsiteTabId === null
+    ? null
+    : websiteViews.get(activeWebsiteTabId);
+  if (activeWebsiteVisible && activeView && !activeView.webContents.isDestroyed()) {
+    activeView.webContents.focus();
+  } else if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.focus();
+  }
   return { active: activeWebsiteTabId, visible: activeWebsiteVisible };
 });
 
