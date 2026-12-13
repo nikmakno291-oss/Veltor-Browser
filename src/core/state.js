@@ -12,6 +12,11 @@ export class TabState {
     this.abortController = null;
     this.runtimeRequestId = null;
     this.securityReport = null;
+    this.nativeWebsite = false;
+    this.nativeNavigationPending = false;
+    this.pendingRecord = null;
+    this.lastRecordedURL = "";
+    this.favicon = "";
   }
 
   push(url) {
