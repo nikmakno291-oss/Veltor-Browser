@@ -175,3 +175,7 @@ html[data-theme="graphite"] .security-report small{color:#a0a9b7}
 .quick-grid .quick-icon[hidden]{display:none}
 .welcome::before{background-image:linear-gradient(180deg,rgba(5,12,26,.24),rgba(8,15,31,.88) 70%,#0b1020 100%),url("https://images.unsplash.com/photo-1488415032361-b7e238421f1b?auto=format&fit=crop&w=2200&q=82")}
 html[data-theme="light"] .welcome::before{background-image:linear-gradient(180deg,rgba(238,243,251,.10),rgba(238,243,251,.91) 72%,#edf1f7 100%),url("https://images.unsplash.com/photo-1488415032361-b7e238421f1b?auto=format&fit=crop&w=2200&q=82")}
+
+
+/* Native Chromium tab icons and title-bar metadata. */
+.tab-favicon{width:16px;height:16px;flex:0 0 16px;object-fit:contain;border-radius:3px}
