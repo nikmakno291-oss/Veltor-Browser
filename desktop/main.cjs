@@ -148,6 +148,23 @@ function createWebsiteView(tabId) {
 
   const contents = view.webContents;
   contents.setBackgroundThrottling(true);
+  contents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.isAutoRepeat) return;
+    const key = String(input.key || "").toLowerCase();
+    const control = input.control === true || input.meta === true;
+    let action = null;
+    if (control && key === "l") action = "focus-address";
+    else if (control && key === "t") action = "new-tab";
+    else if (control && key === "w") action = "close-tab";
+    else if (control && key === "r") action = "reload";
+    else if (input.alt && key === "arrowleft") action = "back";
+    else if (input.alt && key === "arrowright") action = "forward";
+    else if (key === "f5") action = "reload";
+    if (action) {
+      event.preventDefault();
+      sendWebsiteEvent(tabId, { type: "shortcut", action });
+    }
+  });
   contents.setWindowOpenHandler(({ url }) => {
     const safeUrl = normalizeWebsiteUrl(url);
     if (safeUrl) sendWebsiteEvent(tabId, { type: "new-tab", url: safeUrl });
