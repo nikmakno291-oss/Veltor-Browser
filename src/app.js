@@ -84,6 +84,15 @@ function renderTabs() {
     button.setAttribute("role", "tab");
     button.setAttribute("aria-selected", String(tab.id === state.activeId));
 
+    if (tab.favicon) {
+      const favicon = document.createElement("img");
+      favicon.className = "tab-favicon";
+      favicon.src = tab.favicon;
+      favicon.alt = "";
+      favicon.referrerPolicy = "no-referrer";
+      favicon.addEventListener("error", () => favicon.remove(), { once: true });
+      button.append(favicon);
+    }
     const title = document.createElement("span");
     title.className = "tab-title";
     title.textContent = !tab.url && !tab.document ? t("newTab") : tab.title;
@@ -96,10 +105,7 @@ function renderTabs() {
 
     close.addEventListener("click", (event) => {
       event.stopPropagation();
-      cancelTabRequest(tab);
-      state.close(tab.id);
-      renderTabs();
-      showActive();
+      closeTab(tab);
     });
 
     button.append(title, close);
@@ -158,7 +164,10 @@ function createSecurityNotice(report) {
 
 function showActive() {
   const tab = activeTab();
-  if (!tab) return;
+  if (!tab) {
+    window.veltorRuntime?.setWebsiteActive(null, false).catch(() => {});
+    return;
+  }
 
   address.value = tab.url || "";
   if (tab.document) {
@@ -168,6 +177,9 @@ function showActive() {
     const securityNotice = createSecurityNotice(tab.securityReport);
     if (securityNotice) page.append(securityNotice);
     page.append(tab.document.cloneNode(true));
+  } else if (tab.nativeWebsite && tab.url && window.veltorRuntime?.navigateWebsite) {
+    welcome.hidden = true;
+    page.hidden = true;
   } else {
     welcome.hidden = false;
     page.hidden = true;
@@ -175,6 +187,10 @@ function showActive() {
 
   $("security-indicator").textContent =
     tab.url && tab.url.startsWith("https:") ? "◆" : "◇";
+  window.veltorRuntime?.setWebsiteActive(
+    tab.id,
+    Boolean(tab.nativeWebsite && tab.url && panel.hidden)
+  ).catch(() => {});
 }
 
 function updateVisibleTab(tab, message) {
@@ -229,6 +245,45 @@ async function navigate(raw, { record = true, history = "push" } = {}) {
 
   const tab = activeTab();
   if (!tab) return;
+
+  if (window.veltorRuntime?.navigateWebsite) {
+    cancelTabRequest(tab);
+    const requestId = ++tab.requestId;
+    tab.nativeWebsite = true;
+    tab.nativeNavigationPending = true;
+    tab.pendingRecord = record;
+    tab.url = url;
+    if (history === "push") tab.push(url);
+    tab.title = t("loading");
+    tab.document = null;
+    tab.securityReport = null;
+    updateVisibleTab(tab, t("loadingUrl") + url);
+
+    try {
+      const result = await window.veltorRuntime.navigateWebsite(tab.id, url);
+      if (requestId !== tab.requestId) return;
+      const finalUrl = result?.url || url;
+      tab.url = finalUrl;
+      if (tab.entries[tab.index] !== finalUrl) tab.replaceCurrent(finalUrl);
+      tab.title = String(result?.title || new URL(finalUrl).hostname).slice(0, 128);
+      updateVisibleTab(tab);
+    } catch (error) {
+      if (requestId !== tab.requestId) return;
+      tab.nativeNavigationPending = false;
+      tab.pendingRecord = null;
+      tab.nativeWebsite = false;
+      const message = document.createElement("section");
+      const heading = document.createElement("h2");
+      heading.textContent = t("pageUnavailable");
+      const detail = document.createElement("p");
+      detail.textContent = String(error?.message || "Не удалось открыть сайт").slice(0, 400);
+      message.append(heading, detail);
+      tab.document = message;
+      tab.title = t("pageUnavailable");
+      updateVisibleTab(tab, t("loadError"));
+    }
+    return;
+  }
 
   cancelTabRequest(tab);
   const requestId = ++tab.requestId;
@@ -403,23 +458,67 @@ $("new-tab").addEventListener("click", () => {
   if (createTab()) address.focus();
 });
 
-$("back").addEventListener("click", () => {
+function goBack() {
   const tab = activeTab();
   const previous = tab?.go(-1);
-  if (previous) navigate(previous, { record: false, history: "none" });
-});
+  if (!tab || !previous) return;
+  if (!tab.nativeWebsite || !window.veltorRuntime?.goBackWebsite) {
+    void navigate(previous, { record: false, history: "none" });
+    return;
+  }
+  tab.nativeNavigationPending = true;
+  tab.pendingRecord = false;
+  window.veltorRuntime.goBackWebsite(tab.id).then((result) => {
+    if (!result?.wentBack) {
+      tab.nativeNavigationPending = false;
+      tab.pendingRecord = null;
+      void navigate(previous, { record: false, history: "none" });
+    }
+  }).catch(() => setStatus(t("loadError")));
+}
 
-$("forward").addEventListener("click", () => {
+function goForward() {
   const tab = activeTab();
   const next = tab?.go(1);
-  if (next) navigate(next, { record: false, history: "none" });
-});
-
-$("reload").addEventListener("click", () => {
-  if (activeTab()?.url) {
-    navigate(activeTab().url, { record: false, history: "none" });
+  if (!tab || !next) return;
+  if (!tab.nativeWebsite || !window.veltorRuntime?.goForwardWebsite) {
+    void navigate(next, { record: false, history: "none" });
+    return;
   }
-});
+  tab.nativeNavigationPending = true;
+  tab.pendingRecord = false;
+  window.veltorRuntime.goForwardWebsite(tab.id).then((result) => {
+    if (!result?.wentForward) {
+      tab.nativeNavigationPending = false;
+      tab.pendingRecord = null;
+      void navigate(next, { record: false, history: "none" });
+    }
+  }).catch(() => setStatus(t("loadError")));
+}
+
+function reloadActive() {
+  const tab = activeTab();
+  if (!tab?.url) return;
+  if (tab.nativeWebsite && window.veltorRuntime?.reloadWebsite) {
+    tab.pendingRecord = false;
+    window.veltorRuntime.reloadWebsite(tab.id).catch(() => setStatus(t("loadError")));
+  } else {
+    void navigate(tab.url, { record: false, history: "none" });
+  }
+}
+
+function closeTab(tab) {
+  if (!tab) return;
+  cancelTabRequest(tab);
+  window.veltorRuntime?.closeWebsiteTab(tab.id).catch(() => {});
+  state.close(tab.id);
+  renderTabs();
+  showActive();
+}
+
+$("back").addEventListener("click", goBack);
+$("forward").addEventListener("click", goForward);
+$("reload").addEventListener("click", reloadActive);
 
 $("home").addEventListener("click", () => {
   const tab = activeTab();
@@ -430,6 +529,9 @@ $("home").addEventListener("click", () => {
   tab.title = t("newTab");
   tab.document = null;
   tab.securityReport = null;
+  tab.nativeWebsite = false;
+  tab.nativeNavigationPending = false;
+  tab.pendingRecord = null;
   tab.entries = [];
   tab.index = -1;
   showActive();
@@ -981,6 +1083,7 @@ function renderToolsContent() {
 
 function openPanel(kind) {
   panel.hidden = false;
+  window.veltorRuntime?.setWebsiteActive(activeTab()?.id ?? null, false).catch(() => {});
   panel.replaceChildren();
 
   const header = document.createElement("div");
@@ -998,7 +1101,7 @@ function openPanel(kind) {
   close.className = "panel-close";
   close.textContent = "×";
   close.setAttribute("aria-label", t("closePanel"));
-  close.addEventListener("click", () => { panel.hidden = true; });
+  close.addEventListener("click", () => { panel.hidden = true; showActive(); });
 
   header.append(heading, close);
   panel.append(header);
@@ -1055,36 +1158,118 @@ document.addEventListener("keydown", (event) => {
       createTab();
       address.focus();
     },
-    closeTab: () => {
-      const tab = activeTab();
-      if (!tab) return;
-      cancelTabRequest(tab);
-      state.close(tab.id);
-      renderTabs();
-      showActive();
-    },
-    reload: () => {
-      const tab = activeTab();
-      if (tab?.url) navigate(tab.url, { record: false, history: "none" });
-    },
-    back: () => {
-      const previous = activeTab()?.go(-1);
-      if (previous) navigate(previous, { record: false, history: "none" });
-    },
-    forward: () => {
-      const next = activeTab()?.go(1);
-      if (next) navigate(next, { record: false, history: "none" });
-    }
+    closeTab: () => closeTab(activeTab()),
+    reload: reloadActive,
+    back: goBack,
+    forward: goForward
   });
 
-  if (event.key === "Escape") panel.hidden = true;
+  if (event.key === "Escape" && !panel.hidden) {
+    panel.hidden = true;
+    showActive();
+  }
 });
+
+if (window.veltorRuntime?.onWebsiteEvent) {
+  window.veltorRuntime.onWebsiteEvent((payload) => {
+    if (!payload || !Number.isSafeInteger(payload.tabId)) return;
+    const tab = state.tabs.find((item) => item.id === payload.tabId);
+    if (!tab) return;
+
+    if (payload.type === "navigate" && typeof payload.url === "string") {
+      const previousUrl = tab.url;
+      if (payload.url !== previousUrl) {
+        if (tab.nativeNavigationPending) tab.replaceCurrent(payload.url);
+        else tab.push(payload.url);
+      } else if (tab.nativeNavigationPending) {
+        tab.replaceCurrent(payload.url);
+      }
+      tab.url = payload.url;
+      tab.nativeWebsite = true;
+      tab.nativeNavigationPending = false;
+      const shouldRecord = tab.pendingRecord !== false;
+      tab.pendingRecord = null;
+      if (shouldRecord && payload.url && tab.lastRecordedURL !== payload.url) {
+        storage.addHistory({
+          url: payload.url,
+          title: tab.title || new URL(payload.url).hostname,
+          visitedAt: Date.now()
+        });
+        tab.lastRecordedURL = payload.url;
+      }
+      if (activeTab() === tab) {
+        address.value = tab.url;
+        $("security-indicator").textContent = tab.url.startsWith("https:") ? "◆" : "◇";
+      }
+      renderTabs();
+      return;
+    }
+
+    if (payload.type === "title" && typeof payload.title === "string" && payload.title) {
+      tab.title = payload.title.slice(0, 128);
+      if (activeTab() === tab) renderTabs();
+      else renderTabs();
+      return;
+    }
+
+    if (payload.type === "favicon" && typeof payload.favicon === "string") {
+      tab.favicon = payload.favicon;
+      renderTabs();
+      return;
+    }
+
+    if (payload.type === "loading") {
+      if (activeTab() === tab && payload.loading) setStatus(t("loading"));
+      return;
+    }
+
+    if (payload.type === "load-error") {
+      tab.title = t("pageUnavailable");
+      if (activeTab() === tab) {
+        setStatus(String(payload.errorDescription || t("loadError")));
+        renderTabs();
+      }
+      return;
+    }
+
+    if (payload.type === "process-error" && activeTab() === tab) {
+      setStatus("Вкладка завершила работу. Перезагрузите её.");
+      return;
+    }
+
+    if (payload.type === "blocked-navigation" && activeTab() === tab) {
+      setStatus("Veltor заблокировал неподдерживаемый протокол адреса.");
+    }
+
+    if (payload.type === "new-tab" && typeof payload.url === "string") {
+      createTab();
+      void navigate(payload.url);
+    }
+  });
+}
 
 state.newTab();
 applyPreferences();
 renderTabs();
 showActive();
 applyTranslations();
+
+const pageArea = document.querySelector(".page-area");
+function syncWebsiteBounds() {
+  if (!window.veltorRuntime?.setWebsiteBounds || !pageArea) return;
+  const bounds = pageArea.getBoundingClientRect();
+  window.veltorRuntime.setWebsiteBounds({
+    x: bounds.left,
+    y: bounds.top,
+    width: bounds.width,
+    height: bounds.height
+  }).catch(() => {});
+}
+if (pageArea && typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(syncWebsiteBounds).observe(pageArea);
+}
+window.addEventListener("resize", syncWebsiteBounds);
+syncWebsiteBounds();
 
 const languageSetup = $("language-setup");
 let pendingLanguage = getLanguage() || "ru";
