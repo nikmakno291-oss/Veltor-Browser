@@ -28,5 +28,15 @@ contextBridge.exposeInMainWorld("veltorRuntime", Object.freeze({
   setPerformanceMode: (mode) => ipcRenderer.invoke("veltor:performance:set", mode),
   clearCache: () => ipcRenderer.invoke("veltor:cache:clear"),
   getMemoryInfo: () => ipcRenderer.invoke("veltor:memory:get"),
+  getAppVersion: () => ipcRenderer.invoke("veltor:update:version"),
+  checkForUpdates: () => ipcRenderer.invoke("veltor:update:check"),
+  downloadUpdate: () => ipcRenderer.invoke("veltor:update:download"),
+  installUpdate: () => ipcRenderer.invoke("veltor:update:install"),
+  onUpdateEvent: (callback) => {
+    if (typeof callback !== "function") return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("veltor:update:event", listener);
+    return () => ipcRenderer.removeListener("veltor:update:event", listener);
+  },
   scanFileWithDefender: () => ipcRenderer.invoke("veltor:security:scan-file")
 }));
